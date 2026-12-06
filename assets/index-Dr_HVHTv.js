@@ -63480,8 +63480,8 @@ function k$(n) {
 }
 function B$() {
     const n = D.useRef(null)
-      , {data: e=[], isLoading: t} = gO()
-      , i = e.filter(c => c.isAlumni || c.category === "Alumni")
+      , {data: e, isLoading: t} = gO()
+      , i = Array.isArray(e) ? e.filter(c => c.isAlumni || c.category === "Alumni") : []
       , {data: r} = er({
         queryKey: ["/api/page-content/alumni"],
         queryFn: () => fi("/api/page-content/alumni").catch( () => null)
