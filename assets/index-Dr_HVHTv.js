@@ -24080,7 +24080,7 @@ function WC() {
                         onClick: M,
                         title: "Return to home",
                         children: [v.jsx("img", {
-                            src: "/logo.png",
+                            src: "/logo.svg",
                             alt: "OPCODE",
                             title: "OPCODE Logo",
                             onError: R => {
@@ -24106,7 +24106,7 @@ function WC() {
                 }), v.jsxs("nav", {
                     className: "nav-overlay__nav",
                     "aria-label": "Mobile",
-                    children: [(d ? g : lG).map( (R, P) => v.jsxs(Pi, {
+                    children: [(d ? g : lG).map( (R, P) => v.jsxs(R.href === "/alumni" ? "a" : Pi, {
                         href: R.href,
                         onClick: M,
                         className: `nav-overlay__item${T(R.href) ? " active" : ""}`,
@@ -24231,7 +24231,7 @@ function WC() {
                     },
                     title: "Return to home",
                     children: [v.jsx("img", {
-                        src: "/logo.png",
+                        src: "/logo.svg",
                         alt: "OPCODE Logo",
                         style: {
                             height: "26px",
@@ -24362,7 +24362,7 @@ function WC() {
                     children: [v.jsxs("div", {
                         className: "navbar__logo-wrap",
                         children: [v.jsx("img", {
-                            src: "/logo.png",
+                            src: "/logo.svg",
                             alt: "OPCODE Logo",
                             onError: R => {
                                 R.target.style.display = "none"
@@ -24432,7 +24432,7 @@ function dG() {
             children: [v.jsx("div", {
                 className: "footer__logo",
                 children: v.jsx("img", {
-                    src: "/logo.png",
+                    src: "/logo.svg",
                     alt: "OPCODE Logo",
                     onError: e => {
                         e.target.style.display = "none"
@@ -54211,7 +54211,7 @@ function KY() {
             children: [v.jsx(WG, {}), v.jsxs("div", {
                 className: "hero__inner",
                 children: [v.jsx("img", {
-                    src: "/logo.png",
+                    src: "/logo.svg",
                     alt: "OPCODE",
                     className: "hero__logo",
                     style: {
@@ -55302,7 +55302,7 @@ function tK() {
                 const ne = cg($e.content);
                 new Notification(`OPCODE Comm-Link (${i.toUpperCase()})`,{
                     body: `${$e.senderName}: ${ne.cleanContent || (ne.attachment ? `Shared a ${ne.attachment.type}` : "")}`,
-                    icon: "/logo.png"
+                    icon: "/logo.svg"
                 })
             }
         }
@@ -57538,7 +57538,7 @@ export default function Home() {
         <Hero3DScene />
         <div className="hero__inner">
           <img
-            src="/logo.png"
+            src="/logo.svg"
             alt="OPCODE"
             className="hero__logo"
             style={{
