@@ -57821,7 +57821,7 @@ export default function Alumni() {
           </div>
           <div className="founding-photo" style={{ maxWidth: 800, margin: "0 auto", border: "1px solid rgba(253, 92, 17, 0.22)", overflow: "hidden" }}>
             <img 
-              src="opcode founding team.jpg" 
+              src="/OPCODE founding team.png" 
               alt="OPCODE Founding Team" 
               loading="lazy" 
               style={{ width: "100%", height: "auto", display: "block" }} 
@@ -63562,7 +63562,7 @@ function B$() {
                         overflow: "hidden"
                     },
                     children: v.jsx("img", {
-                        src: "opcode founding team.jpg",
+                        src: "/OPCODE founding team.png",
                         alt: "OPCODE Founding Team",
                         loading: "lazy",
                         style: {
