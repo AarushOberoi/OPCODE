@@ -56774,38 +56774,8 @@ function sK() {
     function A(z) {
         return new Promise( (Y, W) => {
             const F = new FileReader;
-            F.onload = B => {
-                const X = new Image;
-                X.onload = () => {
-                    const targetLongEdge = 7680;
-                    const srcW = X.naturalWidth || X.width || targetLongEdge;
-                    const srcH = X.naturalHeight || X.height || targetLongEdge;
-                    const scale = targetLongEdge / Math.max(srcW, srcH);
-                    const outW = Math.max(1, Math.round(srcW * scale));
-                    const outH = Math.max(1, Math.round(srcH * scale));
-                    const ce = document.createElement("canvas");
-                    ce.width = outW;
-                    ce.height = outH;
-                    const xe = ce.getContext("2d");
-                    if (!xe) {
-                        Y(B.target?.result);
-                        return
-                    }
-                    xe.imageSmoothingEnabled = !0;
-                    xe.imageSmoothingQuality = "high";
-                    xe.drawImage(X, 0, 0, outW, outH);
-                    try {
-                        Y(ce.toDataURL("image/png"))
-                    } catch {
-                        Y(B.target?.result)
-                    }
-                }
-                ,
-                X.onerror = () => W(new Error("Failed to load image")),
-                X.src = B.target?.result
-            }
-            ,
-            F.onerror = () => W(F.error),
+            F.onload = B => Y(B.target?.result);
+            F.onerror = () => W(F.error);
             F.readAsDataURL(z)
         }
         )
@@ -63294,9 +63264,12 @@ function F$() {
     })
       , c = D.useMemo( () => {
         let h = [];
-        if (Array.isArray(n) && n.length > 0)
-            h = n.filter(m => m.memberId !== "OC_ADMIN"),
-            localStorage.setItem("opcode_team_cache", JSON.stringify(h));
+        if (Array.isArray(n) && n.length > 0) {
+            h = n.filter(m => m.memberId !== "OC_ADMIN");
+            try {
+                localStorage.setItem("opcode_team_cache", JSON.stringify(h))
+            } catch {}
+        }
         else if (t) {
             const m = localStorage.getItem("opcode_team_cache");
             if (m)
