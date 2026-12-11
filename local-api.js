@@ -282,6 +282,7 @@
       members.find(
         (m) =>
           String(m.id) === String(identifier).trim() ||
+          String(m.loginUsername || "").toLowerCase() === needle ||
           String(m.memberId || "").toLowerCase() === needle ||
           String(m.name || "").toLowerCase() === needle ||
           (m.email && String(m.email).toLowerCase() === needle)
@@ -329,7 +330,8 @@
 
     if ((path === "/api/members/public" || path === "/api/members") && method === "GET") {
       const members = await loadMembers();
-      return jsonResponse(members);
+      const sanitized = members.map(({ loginUsername, ...rest }) => rest);
+      return jsonResponse(sanitized);
     }
 
     if (path === "/api/members" && method === "POST") {
@@ -392,11 +394,15 @@
         return jsonResponse({ error: "Password cannot be empty." }, 400);
       }
       const customMap = readJsonStorage(PASSWORDS_KEY, {});
+      const actorIsAarush = isAarushMember(actor);
       for (const m of members) {
+        if (isAarushMember(m) && !actorIsAarush) continue;
         customMap[String(m.memberId || "").toUpperCase()] = nextPass;
       }
       writeJsonStorage(PASSWORDS_KEY, customMap);
-      localStorage.setItem(DEFAULT_PASSWORD_KEY, nextPass);
+      if (actorIsAarush) {
+        localStorage.setItem(DEFAULT_PASSWORD_KEY, nextPass);
+      }
       showToast("✓ Bulk password updated");
       return jsonResponse({ ok: true, count: members.length });
     }
@@ -533,6 +539,13 @@
       const rawId = decodeURIComponent(memberPasswordMatch[1]);
       const target = findMember(members, rawId) || actor;
       const isSelf = target.memberId === actor.memberId;
+      if (isAarushMember(target) && !isAarushMember(actor)) {
+        showToast("\u26a0 Only Aarush Oberoi can change this password");
+        return jsonResponse(
+          { error: "Only Aarush Oberoi can change Aarush Oberoi's password." },
+          403
+        );
+      }
       if (!isSelf && !actor.isAdmin) {
         return jsonResponse({ error: "You can only change your own password." }, 403);
       }
@@ -805,6 +818,34 @@
       return jsonResponse({ ok: true });
     }
 
+    if (path === "/api/auth/username" && (method === "POST" || method === "PUT" || method === "PATCH")) {
+      const members = await loadMembers();
+      const actor = await requireSession(members);
+      if (!actor) return jsonResponse({ error: "Please sign in first." }, 401);
+      const nextUsername = String(body.username || "").trim();
+      if (!nextUsername) {
+        return jsonResponse({ error: "Username cannot be empty." }, 400);
+      }
+      if (/\s/.test(nextUsername) || nextUsername.length < 3 || nextUsername.length > 32) {
+        return jsonResponse({ error: "Use 3 to 32 characters with no spaces." }, 400);
+      }
+      const taken = members.some(
+        (m) =>
+          m.memberId !== actor.memberId &&
+          (String(m.loginUsername || "").toLowerCase() === nextUsername.toLowerCase() ||
+            String(m.memberId || "").toLowerCase() === nextUsername.toLowerCase())
+      );
+      if (taken) {
+        return jsonResponse({ error: "That login username is already taken." }, 409);
+      }
+      const key = String(actor.memberId || "").toUpperCase();
+      const overridesMap = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
+      overridesMap[key] = { ...(overridesMap[key] || {}), loginUsername: nextUsername };
+      writeJsonStorage(PROFILE_OVERRIDES_KEY, overridesMap);
+      showToast("\u2713 Username saved");
+      return jsonResponse({ ok: true, loginUsername: nextUsername });
+    }
+
     if (path === "/api/auth/email" && method === "PATCH") {
       const members = await loadMembers();
       const actor = await requireSession(members);
@@ -871,4 +912,121 @@
     if (localResponse) return localResponse;
     return jsonResponse({ error: "Endpoint not available in static mode." }, 404);
   };
+
+  function mountUsernameEditor() {
+    try {
+      const session = readJsonStorage(SESSION_KEY, null);
+      if (!session || !window.location.pathname.toLowerCase().startsWith("/portal")) {
+        const old = document.getElementById("opcode-username-card");
+        if (old) old.remove();
+        return;
+      }
+      const forms = Array.from(document.querySelectorAll("form"));
+      const profileForm = forms.find((f) => {
+        const txt = (f.textContent || "").toLowerCase();
+        return txt.includes("instagram") || txt.includes("discord");
+      });
+      if (!profileForm || document.getElementById("opcode-username-card")) return;
+
+      const key = String(session.memberId || "").toUpperCase();
+      const overridesMap = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
+      const currentLogin = (overridesMap[key] && overridesMap[key].loginUsername) || "";
+
+      const box = document.createElement("div");
+      box.id = "opcode-username-card";
+      Object.assign(box.style, {
+        marginTop: "18px",
+        padding: "16px",
+        border: "1px solid rgba(253, 92, 17, 0.35)",
+        background: "rgba(13, 13, 16, 0.72)",
+        display: "flex",
+        flexDirection: "column",
+        gap: "10px",
+      });
+
+      const title = document.createElement("label");
+      title.textContent = "LOGIN USERNAME (PRIVATE — NOT SHOWN ON PLAYCARDS)";
+      Object.assign(title.style, {
+        fontFamily: "'Share Tech Mono', monospace",
+        fontSize: "11px",
+        letterSpacing: "0.1em",
+        color: "#fd5c11",
+      });
+
+      const row = document.createElement("div");
+      Object.assign(row.style, {
+        display: "flex",
+        gap: "10px",
+        flexWrap: "wrap",
+      });
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = currentLogin;
+      input.placeholder = `Current ID: ${session.memberId}`;
+      Object.assign(input.style, {
+        flex: "1 1 200px",
+        padding: "10px 12px",
+        background: "#09090c",
+        color: "#ffffff",
+        border: "1px solid rgba(255, 255, 255, 0.18)",
+        fontFamily: "'Share Tech Mono', monospace",
+        fontSize: "13px",
+      });
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "CHANGE USERNAME";
+      btn.className = "portal-btn";
+      Object.assign(btn.style, {
+        padding: "10px 16px",
+        background: "#fd5c11",
+        color: "#09090c",
+        border: "none",
+        fontFamily: "'Share Tech Mono', monospace",
+        fontSize: "12px",
+        letterSpacing: "0.08em",
+        cursor: "pointer",
+      });
+
+      const msg = document.createElement("div");
+      Object.assign(msg.style, {
+        fontFamily: "'Share Tech Mono', monospace",
+        fontSize: "11px",
+        color: "#ffffff",
+      });
+
+      btn.addEventListener("click", async () => {
+        msg.textContent = "";
+        const res = await fetch("/api/auth/username", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: input.value.trim() }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          msg.style.color = "#ff7533";
+          msg.textContent = data.error || "Could not update username.";
+          return;
+        }
+        msg.style.color = "#ffffff";
+        msg.textContent = `\u2713 Login username set to ${data.loginUsername} (hidden from playcards).`;
+      });
+
+      row.appendChild(input);
+      row.appendChild(btn);
+      box.appendChild(title);
+      box.appendChild(row);
+      box.appendChild(msg);
+      profileForm.parentNode.insertBefore(box, profileForm.nextSibling);
+    } catch {}
+  }
+
+  if (typeof window !== "undefined") {
+    const obs = new MutationObserver(() => mountUsernameEditor());
+    document.addEventListener("DOMContentLoaded", () => {
+      mountUsernameEditor();
+      obs.observe(document.body, { childList: true, subtree: true });
+    });
+  }
 })();
