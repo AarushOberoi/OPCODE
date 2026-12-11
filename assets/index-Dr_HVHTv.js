@@ -63266,6 +63266,10 @@ function I$({member: n}) {
 }
 const U$ = [{
     category: "Top Table",
+    label: "Top Table",
+    lead: !0
+}, {
+    category: "Leadership",
     label: "Leadership",
     lead: !0
 }, {
@@ -63607,7 +63611,7 @@ function B$() {
                         }), v.jsx("div", {
                             className: "member-grid member-grid--lead",
                             children: d.map(f => v.jsxs("article", {
-                                className: "member glass-panel",
+                                className: "member alumni-card",
                                 role: "button",
                                 tabIndex: 0,
                                 onClick: () => setMSel(f),
@@ -63619,13 +63623,21 @@ function B$() {
                                         alt: f.name,
                                         loading: "lazy"
                                     }) : null, v.jsx("span", {
-                                        children: OS(f.name)
+                                        children: k$(f.name)
                                     })]
                                 }), v.jsx("h3", {
                                     className: "member__name",
                                     children: f.name
-                                }), v.jsx("span", {
-                                    className: "member__role",
+                                }), v.jsx("p", {
+                                    className: "alumni-card__desc",
+                                    style: {
+                                        fontFamily: "'Share Tech Mono', monospace",
+                                        fontSize: "0.68rem",
+                                        letterSpacing: "0.12em",
+                                        textTransform: "uppercase",
+                                        color: "#c42d52",
+                                        marginTop: "0.35rem"
+                                    },
                                     children: f.role || "OPCODE Alumni"
                                 })]
                             }, f.memberId || f.id))
