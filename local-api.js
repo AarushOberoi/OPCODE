@@ -1,6 +1,6 @@
 (() => {
   const MEMBERS_KEY = "opcode_local_members";
-  const ROSTER_VERSION = "2026-12-12-no-slots-14";
+  const ROSTER_VERSION = "2026-12-12-technocrats-21";
   const ROSTER_VERSION_KEY = "opcode_local_members_version";
   const SESSION_KEY = "opcode_local_session";
   const PASSWORDS_KEY = "opcode_local_passwords";
@@ -10,12 +10,51 @@
     OCA10001: "opcode2026",
     OCA10002: "opcode2026",
     OCA10003: "opcode2026",
+    OCA10004: "opcode2026",
+    OCA10005: "opcode2026",
+    OCA10006: "opcode2026",
+    OCA10007: "opcode2026",
+    OCA10008: "opcode2026",
     OC10003: "opcode2026",
     OC10004: "opcode2026",
     OC10005: "opcode2026",
     OC10009: "opcode2026",
+    OC100010: "opcode2026",
+    OC100011: "opcode2026",
+    OC100012: "opcode2026",
+    OC100013: "opcode2026",
+    OC100014: "opcode2026",
+    OC100015: "opcode2026",
+    OC100016: "opcode2026",
+    OC100017: "opcode2026",
+    OC100018: "opcode2026",
+    OC100019: "opcode2026",
+    OC100020: "opcode2026",
+    OC100021: "opcode2026",
+    OC100022: "opcode2026",
+    OC100023: "opcode2026",
+    OC100024: "opcode2026",
   };
   const nativeFetch = window.fetch.bind(window);
+
+  function applyAccessPolicy(member) {
+    if (!member) return member;
+    const isAlumni = Boolean(member.isAlumni) || member.category === "Alumni";
+    const isActivePresident =
+      !isAlumni && String(member.role || "").trim().toLowerCase() === "president";
+    const isAarush =
+      String(member.memberId || "").toUpperCase() === "OC10001" ||
+      String(member.name || "").trim().toLowerCase() === "aarush oberoi";
+    const hasAdmin = isActivePresident || isAarush;
+    return {
+      ...member,
+      isAdmin: hasAdmin,
+      isSuperAdmin: hasAdmin,
+      isModerator: hasAdmin,
+      isLead: hasAdmin,
+      permissions: hasAdmin ? ["*"] : [],
+    };
+  }
 
   function jsonResponse(payload, status = 200) {
     return new Response(JSON.stringify(payload), {
@@ -47,14 +86,14 @@
     }
     const overrides = readJsonStorage(MEMBERS_KEY, null);
     if (Array.isArray(overrides) && overrides.length > 0) {
-      return overrides;
+      return overrides.map(applyAccessPolicy);
     }
     try {
       const res = await nativeFetch("/members.json", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
-          return data;
+          return data.map(applyAccessPolicy);
         }
       }
     } catch {}
