@@ -1,10 +1,46 @@
 (() => {
+  const BLOCKED_PATHS = new Set([
+    "/members.json",
+    "/local-api.js",
+    "/wrangler.jsonc",
+    "/_worker.js",
+    "/.ds_store",
+  ]);
+  const pathname = window.location.pathname.toLowerCase();
+  const host = window.location.hostname.toLowerCase();
+  const hostParts = host.split(".");
+  const isBlockedSubdomain =
+    host !== "localhost" &&
+    host !== "127.0.0.1" &&
+    !(host.endsWith(".workers.dev") && hostParts.length === 3) &&
+    (hostParts.length > 3 || (hostParts.length === 3 && hostParts[0] !== "www"));
+
+  if (
+    isBlockedSubdomain ||
+    BLOCKED_PATHS.has(pathname) ||
+    /^\/\.[^/]+/.test(pathname) ||
+    pathname.includes("password")
+  ) {
+    try {
+      window.history.replaceState(null, "", "/__not_found__");
+    } catch {}
+  }
+
   const MEMBERS_KEY = "opcode_local_members";
+  const ROSTER_VERSION = "2026-12-12-alumni-years-12";
+  const ROSTER_VERSION_KEY = "opcode_local_members_version";
   const SESSION_KEY = "opcode_local_session";
   const PASSWORDS_KEY = "opcode_local_passwords";
   const DEFAULT_PASSWORD = "opcode2026";
   const MEMBER_PASSWORDS = {
     OC10001: "opcode2026",
+    OCA10001: "opcode2026",
+    OCA10002: "opcode2026",
+    OCA10003: "opcode2026",
+    OC10003: "opcode2026",
+    OC10004: "opcode2026",
+    OC10005: "opcode2026",
+    OC10009: "opcode2026",
   };
   const nativeFetch = window.fetch.bind(window);
 
@@ -30,9 +66,6 @@
     } catch {}
   }
 
-  const ROSTER_VERSION = "2026-12-12-alumni-1";
-  const ROSTER_VERSION_KEY = "opcode_local_members_version";
-
   async function loadMembers() {
     const storedVersion = localStorage.getItem(ROSTER_VERSION_KEY);
     if (storedVersion !== ROSTER_VERSION) {
@@ -55,16 +88,18 @@
     return [];
   }
 
-  function nextMemberId(members) {
+  function nextMemberId(members, isAlumni = false) {
+    const prefix = isAlumni ? "OCA1000" : "OC1000";
+    const pattern = isAlumni ? /^OCA1000(\d+)$/i : /^OC1000(\d+)$/i;
     let maxNum = 0;
     for (const m of members) {
-      const match = String(m.memberId || "").match(/^OC1000(\d+)$/i);
+      const match = String(m.memberId || "").match(pattern);
       if (match) {
         const num = parseInt(match[1], 10);
         if (num > maxNum) maxNum = num;
       }
     }
-    return `OC1000${maxNum + 1}`;
+    return `${prefix}${maxNum + 1}`;
   }
 
   function findMember(members, identifier) {
@@ -106,22 +141,18 @@
       }
     }
 
-    if (path === "/api/members/public" && method === "GET") {
-      const members = await loadMembers();
-      return jsonResponse(members);
-    }
-
-    if (path === "/api/members" && method === "GET") {
+    if ((path === "/api/members/public" || path === "/api/members") && method === "GET") {
       const members = await loadMembers();
       return jsonResponse(members);
     }
 
     if (path === "/api/members" && method === "POST") {
       const members = await loadMembers();
+      const isAlumniMember = Boolean(body.isAlumni || body.category === "Alumni");
       const memberId =
-        body.memberId && /^OC1000\d+$/i.test(String(body.memberId).trim())
+        body.memberId && /^OCA?1000\d+$/i.test(String(body.memberId).trim())
           ? String(body.memberId).trim().toUpperCase()
-          : nextMemberId(members);
+          : nextMemberId(members, isAlumniMember);
       const created = {
         id: members.reduce((acc, m) => Math.max(acc, Number(m.id) || 0), 0) + 1,
         memberId,
@@ -167,10 +198,7 @@
       const members = await loadMembers();
       const member = findMember(members, body.username);
       if (!member) {
-        return jsonResponse(
-          { error: "No member found. Try OC10001, OC10002, OC10003, or OC10004." },
-          404
-        );
+        return jsonResponse({ error: "No member found." }, 404);
       }
       return jsonResponse({
         memberId: member.memberId,
