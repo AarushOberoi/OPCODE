@@ -78,14 +78,125 @@
     } catch {}
   }
 
+  function showToast(message) {
+    try {
+      const existing = document.getElementById("opcode-save-toast");
+      if (existing) existing.remove();
+      const el = document.createElement("div");
+      el.id = "opcode-save-toast";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      el.textContent = message;
+      Object.assign(el.style, {
+        position: "fixed",
+        right: "20px",
+        bottom: "20px",
+        zIndex: "99999",
+        padding: "12px 18px",
+        background: "#0d0d10",
+        color: "#ffffff",
+        border: "1px solid #fd5c11",
+        boxShadow: "0 10px 30px rgba(0, 0, 0, 0.55)",
+        fontFamily: "'Share Tech Mono', 'JetBrains Mono', monospace",
+        fontSize: "12px",
+        letterSpacing: "0.08em",
+        textTransform: "uppercase",
+        pointerEvents: "none",
+        opacity: "0",
+        transform: "translateY(8px)",
+        transition: "opacity 180ms ease, transform 180ms ease",
+      });
+      document.body.appendChild(el);
+      requestAnimationFrame(() => {
+        el.style.opacity = "1";
+        el.style.transform = "translateY(0)";
+      });
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(8px)";
+        setTimeout(() => el.remove(), 220);
+      }, 3000);
+    } catch {}
+  }
+
+  const PHOTO_DB_NAME = "opcode_media_db";
+  const PHOTO_STORE_NAME = "photos";
+
+  function openPhotoDb() {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(PHOTO_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(PHOTO_STORE_NAME)) {
+            db.createObjectStore(PHOTO_STORE_NAME);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  async function savePhotoIdb(key, dataUrl) {
+    const db = await openPhotoDb();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(PHOTO_STORE_NAME, "readwrite");
+        if (dataUrl) {
+          tx.objectStore(PHOTO_STORE_NAME).put(dataUrl, key);
+        } else {
+          tx.objectStore(PHOTO_STORE_NAME).delete(key);
+        }
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  async function loadAllPhotosIdb() {
+    const db = await openPhotoDb();
+    if (!db) return {};
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(PHOTO_STORE_NAME, "readonly");
+        const store = tx.objectStore(PHOTO_STORE_NAME);
+        const result = {};
+        const req = store.openCursor();
+        req.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (cursor) {
+            result[cursor.key] = cursor.value;
+            cursor.continue();
+          } else {
+            resolve(result);
+          }
+        };
+        req.onerror = () => resolve({});
+      } catch {
+        resolve({});
+      }
+    });
+  }
+
   const PROFILE_OVERRIDES_KEY = "opcode_local_profile_overrides";
 
-  function mergeProfileOverrides(member) {
+  function mergeProfileOverrides(member, photoMap = {}) {
     if (!member) return member;
     const overridesMap = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
     const key = String(member.memberId || "").toUpperCase();
-    const patch = overridesMap[key];
-    return applyAccessPolicy(patch ? { ...member, ...patch } : member);
+    const patch = overridesMap[key] ? { ...overridesMap[key] } : {};
+    if (photoMap[key]) {
+      patch.photoUrl = photoMap[key];
+    } else if (patch.photoUrl && String(patch.photoUrl).startsWith("idb://")) {
+      delete patch.photoUrl;
+    }
+    return applyAccessPolicy(Object.keys(patch).length ? { ...member, ...patch } : member);
   }
 
   async function loadMembers() {
@@ -94,16 +205,17 @@
       localStorage.removeItem(MEMBERS_KEY);
       localStorage.setItem(ROSTER_VERSION_KEY, ROSTER_VERSION);
     }
+    const photoMap = await loadAllPhotosIdb();
     const overrides = readJsonStorage(MEMBERS_KEY, null);
     if (Array.isArray(overrides) && overrides.length > 0) {
-      return overrides.map(mergeProfileOverrides);
+      return overrides.map((m) => mergeProfileOverrides(m, photoMap));
     }
     try {
       const res = await nativeFetch("/members.json", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
-          return data.map(mergeProfileOverrides);
+          return data.map((m) => mergeProfileOverrides(m, photoMap));
         }
       }
     } catch {}
@@ -235,10 +347,24 @@
           ? { discordId: body.discordId ? String(body.discordId).trim() : "" }
           : {}),
       };
+      const resolvedPhoto = Object.prototype.hasOwnProperty.call(nextPatch, "photoUrl")
+        ? nextPatch.photoUrl
+        : target.photoUrl || "";
+      if (Object.prototype.hasOwnProperty.call(nextPatch, "photoUrl")) {
+        if (nextPatch.photoUrl && nextPatch.photoUrl.startsWith("data:")) {
+          const savedInIdb = await savePhotoIdb(key, nextPatch.photoUrl);
+          if (savedInIdb) {
+            nextPatch.photoUrl = `idb://${key}`;
+          }
+        } else {
+          await savePhotoIdb(key, null);
+        }
+      }
       overridesMap[key] = nextPatch;
       writeJsonStorage(PROFILE_OVERRIDES_KEY, overridesMap);
 
-      const merged = applyAccessPolicy({ ...target, ...nextPatch });
+      const merged = applyAccessPolicy({ ...target, ...nextPatch, photoUrl: resolvedPhoto });
+      showToast("\u2713 Profile saved");
       return jsonResponse(merged);
     }
 
@@ -272,6 +398,7 @@
       const customMap = readJsonStorage(PASSWORDS_KEY, {});
       customMap[String(target.memberId || "").toUpperCase()] = nextPass;
       writeJsonStorage(PASSWORDS_KEY, customMap);
+      showToast("\u2713 Password updated");
       return jsonResponse({ ok: true });
     }
 
@@ -351,6 +478,7 @@
           : m
       );
       writeJsonStorage(MEMBERS_KEY, updated);
+      showToast("\u2713 Email saved");
       return jsonResponse(findMember(updated, session.memberId));
     }
 
@@ -376,6 +504,7 @@
       );
       writeJsonStorage(MEMBERS_KEY, updated);
       writeJsonStorage(SESSION_KEY, { token: session.token, memberId: nextId });
+      showToast("\u2713 Profile saved");
       return jsonResponse(findMember(updated, nextId));
     }
 
