@@ -63480,6 +63480,7 @@ function k$(n) {
 }
 function B$() {
     const n = D.useRef(null)
+      , [mSel, setMSel] = D.useState(null)
       , {data: e, isLoading: t} = gO()
       , i = Array.isArray(e) ? e.filter(c => c.isAlumni || c.category === "Alumni") : []
       , {data: r} = er({
@@ -63606,36 +63607,44 @@ function B$() {
                         }), v.jsx("div", {
                             className: "member-grid member-grid--lead",
                             children: d.map(f => v.jsxs("article", {
-                                className: "member alumni-card",
+                                className: "member glass-panel",
+                                role: "button",
+                                tabIndex: 0,
+                                onClick: () => setMSel(f),
+                                onKeyDown: h => h.key === "Enter" && setMSel(f),
                                 children: [v.jsxs("div", {
                                     className: "member__photo",
                                     children: [f.photoUrl ? v.jsx("img", {
-                                        src: f.photoUrl,
+                                        src: ma(f.photoUrl),
                                         alt: f.name,
                                         loading: "lazy"
                                     }) : null, v.jsx("span", {
-                                        children: k$(f.name)
+                                        children: OS(f.name)
                                     })]
                                 }), v.jsx("h3", {
                                     className: "member__name",
                                     children: f.name
-                                }), v.jsx("p", {
-                                    className: "alumni-card__desc",
-                                    style: {
-                                        fontFamily: "'Share Tech Mono', monospace",
-                                        fontSize: "0.68rem",
-                                        letterSpacing: "0.12em",
-                                        textTransform: "uppercase",
-                                        color: "#c42d52",
-                                        marginTop: "0.35rem"
-                                    },
+                                }), v.jsx("span", {
+                                    className: "member__role",
                                     children: f.role || "OPCODE Alumni"
                                 })]
-                            }, f.id))
+                            }, f.memberId || f.id))
                         })]
                     }, c)
                 }
                 )]
+            })
+        }), v.jsx(D$, {
+            open: !!mSel,
+            onOpenChange: c => !c && setMSel(null),
+            children: v.jsxs(lI, {
+                className: "memterm-dialog",
+                children: [v.jsxs(cI, {
+                    className: "sr-only",
+                    children: [mSel?.name, " — OPCODE profile"]
+                }), mSel && v.jsx(I$, {
+                    member: mSel
+                })]
             })
         })]
     })
