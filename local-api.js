@@ -1,9 +1,16 @@
 (() => {
   const MEMBERS_KEY = "opcode_local_members";
+  const DELETED_IDS_KEY = "opcode_local_deleted_ids";
+  const JR_MEMBERS_KEY = "opcode_local_jr_members";
+  const PAGE_CONTENT_KEY = "opcode_local_page_content";
+  const PORTAL_ITEMS_KEY = "opcode_local_portal_items";
+  const CHAT_MESSAGES_KEY = "opcode_local_chat_messages";
+  const PROFILE_OVERRIDES_KEY = "opcode_local_profile_overrides";
   const ROSTER_VERSION = "2026-12-12-triman-fix-23";
   const ROSTER_VERSION_KEY = "opcode_local_members_version";
   const SESSION_KEY = "opcode_local_session";
   const PASSWORDS_KEY = "opcode_local_passwords";
+  const DEFAULT_PASSWORD_KEY = "opcode_local_default_password";
   const DEFAULT_PASSWORD = "opcode2026";
   const MEMBER_PASSWORDS = {
     OC10001: "opcode2026",
@@ -36,16 +43,30 @@
     OC100024: "opcode2026",
   };
   const nativeFetch = window.fetch.bind(window);
+  const PHOTO_DB_NAME = "opcode_media_db";
+  const PHOTO_STORE_NAME = "photos";
+
+  const REVOKED_ADMINS_KEY = "opcode_local_revoked_admins";
+
+  function isAarushMember(member) {
+    if (!member) return false;
+    return (
+      String(member.memberId || "").toUpperCase() === "OC10001" ||
+      String(member.name || "").trim().toLowerCase() === "aarush oberoi"
+    );
+  }
 
   function applyAccessPolicy(member) {
     if (!member) return member;
+    const key = String(member.memberId || "").toUpperCase();
+    const revokedSet = new Set(
+      readJsonStorage(REVOKED_ADMINS_KEY, []).map((v) => String(v).toUpperCase())
+    );
     const isAlumni = Boolean(member.isAlumni) || member.category === "Alumni";
     const isActivePresident =
       !isAlumni && String(member.role || "").trim().toLowerCase() === "president";
-    const isAarush =
-      String(member.memberId || "").toUpperCase() === "OC10001" ||
-      String(member.name || "").trim().toLowerCase() === "aarush oberoi";
-    const hasAdmin = isActivePresident || isAarush;
+    const isAarush = isAarushMember(member);
+    const hasAdmin = (isActivePresident || isAarush) && !revokedSet.has(key);
     return {
       ...member,
       isAdmin: hasAdmin,
@@ -119,9 +140,6 @@
     } catch {}
   }
 
-  const PHOTO_DB_NAME = "opcode_media_db";
-  const PHOTO_STORE_NAME = "photos";
-
   function openPhotoDb() {
     return new Promise((resolve) => {
       try {
@@ -186,7 +204,14 @@
     });
   }
 
-  const PROFILE_OVERRIDES_KEY = "opcode_local_profile_overrides";
+  function stripPhotoForStorage(member) {
+    if (!member) return member;
+    const key = String(member.memberId || "").toUpperCase();
+    if (member.photoUrl && String(member.photoUrl).startsWith("data:")) {
+      return { ...member, photoUrl: `idb://${key}` };
+    }
+    return member;
+  }
 
   function mergeProfileOverrides(member, photoMap = {}) {
     if (!member) return member;
@@ -197,6 +222,8 @@
       patch.photoUrl = photoMap[key];
     } else if (patch.photoUrl && String(patch.photoUrl).startsWith("idb://")) {
       delete patch.photoUrl;
+    } else if (!patch.photoUrl && member.photoUrl && String(member.photoUrl).startsWith("idb://")) {
+      patch.photoUrl = "";
     }
     return applyAccessPolicy(Object.keys(patch).length ? { ...member, ...patch } : member);
   }
@@ -205,23 +232,33 @@
     const storedVersion = localStorage.getItem(ROSTER_VERSION_KEY);
     if (storedVersion !== ROSTER_VERSION) {
       localStorage.removeItem(MEMBERS_KEY);
+      localStorage.removeItem(DELETED_IDS_KEY);
       localStorage.setItem(ROSTER_VERSION_KEY, ROSTER_VERSION);
     }
+    const deleted = new Set(readJsonStorage(DELETED_IDS_KEY, []).map((v) => String(v).toUpperCase()));
     const photoMap = await loadAllPhotosIdb();
     const overrides = readJsonStorage(MEMBERS_KEY, null);
     if (Array.isArray(overrides) && overrides.length > 0) {
-      return overrides.map((m) => mergeProfileOverrides(m, photoMap));
+      return overrides
+        .filter((m) => !deleted.has(String(m.memberId || "").toUpperCase()))
+        .map((m) => mergeProfileOverrides(m, photoMap));
     }
     try {
       const res = await nativeFetch("/members.json", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
-          return data.map((m) => mergeProfileOverrides(m, photoMap));
+          return data
+            .filter((m) => !deleted.has(String(m.memberId || "").toUpperCase()))
+            .map((m) => mergeProfileOverrides(m, photoMap));
         }
       }
     } catch {}
     return [];
+  }
+
+  function saveMembersList(members) {
+    writeJsonStorage(MEMBERS_KEY, members.map(stripPhotoForStorage));
   }
 
   function nextMemberId(members, isAlumni = false) {
@@ -244,6 +281,7 @@
     return (
       members.find(
         (m) =>
+          String(m.id) === String(identifier).trim() ||
           String(m.memberId || "").toLowerCase() === needle ||
           String(m.name || "").toLowerCase() === needle ||
           (m.email && String(m.email).toLowerCase() === needle)
@@ -254,7 +292,8 @@
   function verifyPassword(memberId, inputPassword) {
     const key = String(memberId || "").toUpperCase();
     const customMap = readJsonStorage(PASSWORDS_KEY, {});
-    const expected = customMap[key] ?? MEMBER_PASSWORDS[key] ?? DEFAULT_PASSWORD;
+    const globalDefault = localStorage.getItem(DEFAULT_PASSWORD_KEY) || DEFAULT_PASSWORD;
+    const expected = customMap[key] ?? MEMBER_PASSWORDS[key] ?? globalDefault;
     return String(inputPassword || "") === expected;
   }
 
@@ -264,6 +303,17 @@
         ? headers.get("authorization") || headers.get("Authorization")
         : headers?.authorization || headers?.Authorization) || "";
     return raw.replace(/^Bearer\s+/i, "").trim();
+  }
+
+  async function requireSession(members) {
+    const session = readJsonStorage(SESSION_KEY, null);
+    if (!session) return null;
+    return findMember(members, session.memberId);
+  }
+
+  function csvEscape(val) {
+    const str = String(val ?? "");
+    return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
   }
 
   async function handleLocalApi(path, method, init) {
@@ -289,44 +339,148 @@
         body.memberId && /^OCA?1000\d+$/i.test(String(body.memberId).trim())
           ? String(body.memberId).trim().toUpperCase()
           : nextMemberId(members, isAlumniMember);
-      const created = {
+      const rawCreated = {
         id: members.reduce((acc, m) => Math.max(acc, Number(m.id) || 0), 0) + 1,
         memberId,
         name: String(body.name || memberId).trim(),
         role: String(body.role || "Member").trim(),
-        category: String(body.category || "Technocrats").trim(),
+        category: String(body.category || (isAlumniMember ? "Alumni" : "Technocrats")).trim(),
         sortOrder: Number(body.sortOrder) || members.length + 1,
-        isAlumni: Boolean(body.isAlumni),
-        isAdmin: Boolean(body.isAdmin),
-        isSuperAdmin: Boolean(body.isSuperAdmin),
-        isModerator: Boolean(body.isModerator),
+        isAlumni: isAlumniMember,
         classYear: body.classYear || "",
         photoUrl: body.photoUrl || "",
         email: body.email || "",
         instagramId: body.instagramId || "",
         discordId: body.discordId || "",
       };
-      const updated = [...members, applyAccessPolicy(created)];
-      writeJsonStorage(MEMBERS_KEY, updated);
-      return jsonResponse(applyAccessPolicy(created), 201);
+      if (rawCreated.photoUrl && rawCreated.photoUrl.startsWith("data:")) {
+        await savePhotoIdb(memberId, rawCreated.photoUrl);
+      }
+      const created = applyAccessPolicy(rawCreated);
+      saveMembersList([...members, created]);
+      showToast("✓ Member added");
+      return jsonResponse(created, 201);
+    }
+
+    if (path === "/api/members/reorder" && (method === "PUT" || method === "PATCH" || method === "POST")) {
+      const members = await loadMembers();
+      const orders = Array.isArray(body.orders) ? body.orders : [];
+      const orderByKey = new Map();
+      for (const item of orders) {
+        if (item.id != null) orderByKey.set(String(item.id), Number(item.sortOrder));
+        if (item.memberId != null) orderByKey.set(String(item.memberId).toUpperCase(), Number(item.sortOrder));
+      }
+      const updated = members.map((m) => {
+        const byId = orderByKey.get(String(m.id));
+        const byMid = orderByKey.get(String(m.memberId || "").toUpperCase());
+        const nextOrder = byId ?? byMid;
+        return Number.isFinite(nextOrder) ? { ...m, sortOrder: nextOrder } : m;
+      });
+      saveMembersList(updated);
+      showToast("✓ Team order saved");
+      return jsonResponse({ ok: true, members: updated });
+    }
+
+    if (path === "/api/members/bulk-password" && (method === "PUT" || method === "PATCH" || method === "POST")) {
+      const members = await loadMembers();
+      const actor = await requireSession(members);
+      if (!actor || !actor.isAdmin) {
+        return jsonResponse({ error: "Admin access required." }, 403);
+      }
+      const nextPass = String(body.password || body.newPassword || "").trim();
+      if (!nextPass) {
+        return jsonResponse({ error: "Password cannot be empty." }, 400);
+      }
+      const customMap = readJsonStorage(PASSWORDS_KEY, {});
+      for (const m of members) {
+        customMap[String(m.memberId || "").toUpperCase()] = nextPass;
+      }
+      writeJsonStorage(PASSWORDS_KEY, customMap);
+      localStorage.setItem(DEFAULT_PASSWORD_KEY, nextPass);
+      showToast("✓ Bulk password updated");
+      return jsonResponse({ ok: true, count: members.length });
+    }
+
+    const memberAdminMatch = path.match(/^\/api\/members\/([^/]+)\/admin$/);
+    if (memberAdminMatch && (method === "PATCH" || method === "PUT")) {
+      const members = await loadMembers();
+      const actor = await requireSession(members);
+      if (!actor || !actor.isAdmin) {
+        return jsonResponse({ error: "Admin access required." }, 403);
+      }
+      const target = findMember(members, decodeURIComponent(memberAdminMatch[1]));
+      if (!target) return jsonResponse({ error: "Member not found." }, 404);
+      const actorIsAarush = isAarushMember(actor);
+      const triesExplicitRevoke =
+        body.isAdmin === false ||
+        body.isSuperAdmin === false ||
+        body.isModerator === false ||
+        body.revokeAdmin === true ||
+        body.revokeMember === true ||
+        (Array.isArray(body.permissions) && body.permissions.length === 0 && target.isAdmin);
+      const nextRole =
+        body.role !== undefined ? String(body.role || "").trim() : target.role;
+      const nextIsAlumni =
+        body.isAlumni !== undefined ? Boolean(body.isAlumni) : Boolean(target.isAlumni);
+      const nextCategory =
+        body.category !== undefined ? String(body.category || "").trim() : target.category;
+      const wouldStripAdminByChange =
+        target.isAdmin &&
+        !isAarushMember(target) &&
+        (nextIsAlumni ||
+          nextCategory === "Alumni" ||
+          String(nextRole || "").trim().toLowerCase() !== "president");
+      if (!actorIsAarush && (isAarushMember(target) || triesExplicitRevoke || wouldStripAdminByChange)) {
+        showToast("\u26a0 Only Aarush Oberoi can revoke powers");
+        return jsonResponse(
+          { error: "Only Aarush Oberoi can revoke admin or member powers." },
+          403
+        );
+      }
+      if (actorIsAarush && (triesExplicitRevoke || body.isAdmin === true || body.isSuperAdmin === true)) {
+        const revoked = new Set(
+          readJsonStorage(REVOKED_ADMINS_KEY, []).map((v) => String(v).toUpperCase())
+        );
+        const tKey = String(target.memberId || "").toUpperCase();
+        if (triesExplicitRevoke) {
+          revoked.add(tKey);
+        } else {
+          revoked.delete(tKey);
+        }
+        writeJsonStorage(REVOKED_ADMINS_KEY, Array.from(revoked));
+      }
+      const mergedRaw = {
+        ...target,
+        ...(body.name !== undefined ? { name: String(body.name || "").trim() || target.name } : {}),
+        ...(body.role !== undefined ? { role: String(body.role || "").trim() } : {}),
+        ...(body.category !== undefined ? { category: String(body.category || "").trim() } : {}),
+        ...(body.sortOrder !== undefined ? { sortOrder: Number(body.sortOrder) } : {}),
+        ...(body.isAlumni !== undefined ? { isAlumni: Boolean(body.isAlumni) } : {}),
+        ...(body.classYear !== undefined ? { classYear: body.classYear ? String(body.classYear).trim() : "" } : {}),
+        ...(body.email !== undefined ? { email: body.email ? String(body.email).trim() : "" } : {}),
+        ...(body.instagramId !== undefined ? { instagramId: body.instagramId ? String(body.instagramId).trim() : "" } : {}),
+        ...(body.discordId !== undefined ? { discordId: body.discordId ? String(body.discordId).trim() : "" } : {}),
+        ...(body.photoUrl !== undefined ? { photoUrl: body.photoUrl ? String(body.photoUrl).trim() : "" } : {}),
+      };
+      const key = String(target.memberId || "").toUpperCase();
+      if (body.photoUrl && String(body.photoUrl).startsWith("data:")) {
+        await savePhotoIdb(key, String(body.photoUrl));
+      }
+      const merged = applyAccessPolicy(mergedRaw);
+      const updated = members.map((m) => (m.memberId === target.memberId ? merged : m));
+      saveMembersList(updated);
+      showToast("✓ Member updated");
+      return jsonResponse(merged);
     }
 
     const memberProfileMatch = path.match(/^\/api\/members\/([^/]+)\/profile$/);
-    if (memberProfileMatch && method === "PATCH") {
-      const session = readJsonStorage(SESSION_KEY, null);
-      if (!session) return jsonResponse({ error: "Please sign in first." }, 401);
+    if (memberProfileMatch && (method === "PATCH" || method === "PUT")) {
       const members = await loadMembers();
-      const actor = findMember(members, session.memberId);
-      if (!actor) return jsonResponse({ error: "Unauthorized" }, 401);
+      const actor = await requireSession(members);
+      if (!actor) return jsonResponse({ error: "Please sign in first." }, 401);
 
       const rawId = decodeURIComponent(memberProfileMatch[1]);
-      const target =
-        members.find(
-          (m) =>
-            String(m.id) === rawId ||
-            String(m.memberId || "").toLowerCase() === rawId.toLowerCase()
-        ) || actor;
-
+      const target = findMember(members, rawId) || actor;
       if (target.memberId !== actor.memberId && !actor.isAdmin) {
         return jsonResponse({ error: "You can only edit your own profile." }, 403);
       }
@@ -366,42 +520,60 @@
       writeJsonStorage(PROFILE_OVERRIDES_KEY, overridesMap);
 
       const merged = applyAccessPolicy({ ...target, ...nextPatch, photoUrl: resolvedPhoto });
-      showToast("\u2713 Profile saved");
+      showToast("✓ Profile saved");
       return jsonResponse(merged);
     }
 
     const memberPasswordMatch = path.match(/^\/api\/members\/([^/]+)\/password$/);
-    if (memberPasswordMatch && method === "PATCH") {
-      const session = readJsonStorage(SESSION_KEY, null);
-      if (!session) return jsonResponse({ error: "Please sign in first." }, 401);
+    if (memberPasswordMatch && (method === "PATCH" || method === "PUT")) {
       const members = await loadMembers();
-      const actor = findMember(members, session.memberId);
-      if (!actor) return jsonResponse({ error: "Unauthorized" }, 401);
+      const actor = await requireSession(members);
+      if (!actor) return jsonResponse({ error: "Please sign in first." }, 401);
 
       const rawId = decodeURIComponent(memberPasswordMatch[1]);
-      const target =
-        members.find(
-          (m) =>
-            String(m.id) === rawId ||
-            String(m.memberId || "").toLowerCase() === rawId.toLowerCase()
-        ) || actor;
-
+      const target = findMember(members, rawId) || actor;
       const isSelf = target.memberId === actor.memberId;
       if (!isSelf && !actor.isAdmin) {
         return jsonResponse({ error: "You can only change your own password." }, 403);
       }
-      if (isSelf && !verifyPassword(target.memberId, body.currentPassword)) {
+      if (isSelf && method === "PATCH" && !verifyPassword(target.memberId, body.currentPassword)) {
         return jsonResponse({ error: "Current password is incorrect." }, 400);
       }
-      const nextPass = String(body.newPassword || "").trim();
+      const nextPass = String(body.newPassword || body.password || "").trim();
       if (!nextPass) {
         return jsonResponse({ error: "New password cannot be empty." }, 400);
       }
       const customMap = readJsonStorage(PASSWORDS_KEY, {});
       customMap[String(target.memberId || "").toUpperCase()] = nextPass;
       writeJsonStorage(PASSWORDS_KEY, customMap);
-      showToast("\u2713 Password updated");
+      showToast("✓ Password updated");
       return jsonResponse({ ok: true });
+    }
+
+    const memberDirectMatch = path.match(/^\/api\/members\/([^/]+)$/);
+    if (memberDirectMatch && memberDirectMatch[1] !== "stats" && memberDirectMatch[1] !== "public") {
+      const members = await loadMembers();
+      const target = findMember(members, decodeURIComponent(memberDirectMatch[1]));
+      if (method === "GET") {
+        return target ? jsonResponse(target) : jsonResponse({ error: "Not found" }, 404);
+      }
+      if (method === "DELETE") {
+        const actor = await requireSession(members);
+        if (!actor || !isAarushMember(actor)) {
+          showToast("\u26a0 Only Aarush Oberoi can revoke powers");
+          return jsonResponse(
+            { error: "Only Aarush Oberoi can revoke membership or remove members." },
+            403
+          );
+        }
+        if (!target) return jsonResponse({ error: "Not found" }, 404);
+        const deleted = readJsonStorage(DELETED_IDS_KEY, []);
+        deleted.push(target.memberId);
+        writeJsonStorage(DELETED_IDS_KEY, deleted);
+        saveMembersList(members.filter((m) => m.memberId !== target.memberId));
+        showToast("✓ Member removed");
+        return jsonResponse({ ok: true });
+      }
     }
 
     if (path === "/api/members/stats" && method === "GET") {
@@ -419,8 +591,170 @@
       });
     }
 
-    if (path.startsWith("/api/page-content/")) {
-      return jsonResponse({ error: "Not found" }, 404);
+    if (path === "/api/jr-members" && method === "GET") {
+      return jsonResponse(readJsonStorage(JR_MEMBERS_KEY, []));
+    }
+
+    if (path === "/api/jr-members" && method === "POST") {
+      const list = readJsonStorage(JR_MEMBERS_KEY, []);
+      const created = {
+        id: list.reduce((acc, m) => Math.max(acc, Number(m.id) || 0), 0) + 1,
+        name: String(body.name || "").trim(),
+        role: String(body.role || "Jr. Technocrat").trim(),
+        category: String(body.category || "Jr. Team").trim(),
+        photoUrl: body.photoUrl ? String(body.photoUrl).trim() : "",
+      };
+      writeJsonStorage(JR_MEMBERS_KEY, [...list, created]);
+      showToast("✓ Jr. Member added");
+      return jsonResponse(created, 201);
+    }
+
+    const jrMatch = path.match(/^\/api\/jr-members\/([^/]+)$/);
+    if (jrMatch) {
+      const id = decodeURIComponent(jrMatch[1]);
+      const list = readJsonStorage(JR_MEMBERS_KEY, []);
+      if (method === "DELETE") {
+        writeJsonStorage(JR_MEMBERS_KEY, list.filter((m) => String(m.id) !== id));
+        showToast("✓ Jr. Member removed");
+        return jsonResponse({ ok: true });
+      }
+      if (method === "PATCH" || method === "PUT") {
+        const updated = list.map((m) => (String(m.id) === id ? { ...m, ...body } : m));
+        writeJsonStorage(JR_MEMBERS_KEY, updated);
+        showToast("✓ Jr. Member updated");
+        return jsonResponse(updated.find((m) => String(m.id) === id) || { ok: true });
+      }
+    }
+
+    if (path === "/api/excel/export" && method === "GET") {
+      const members = await loadMembers();
+      const cols = ["memberId", "name", "role", "category", "sortOrder", "isAlumni", "classYear", "email", "instagramId", "discordId"];
+      const lines = [cols.join(",")];
+      for (const m of members) {
+        lines.push(cols.map((c) => csvEscape(m[c])).join(","));
+      }
+      showToast("✓ Roster exported");
+      return new Response(lines.join("\n"), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": 'attachment; filename="opcode-roster.csv"',
+        },
+      });
+    }
+
+    if (path === "/api/excel/import" && method === "POST") {
+      const members = await loadMembers();
+      const rows = Array.isArray(body.rows) ? body.rows : Array.isArray(body.members) ? body.members : [];
+      if (rows.length > 0) {
+        const merged = [...members];
+        for (const r of rows) {
+          if (!r || !r.name) continue;
+          const isAlum = Boolean(r.isAlumni || r.category === "Alumni");
+          const mid = r.memberId || nextMemberId(merged, isAlum);
+          merged.push(
+            applyAccessPolicy({
+              id: merged.reduce((acc, m) => Math.max(acc, Number(m.id) || 0), 0) + 1,
+              memberId: mid,
+              name: String(r.name).trim(),
+              role: String(r.role || "Technocrat").trim(),
+              category: String(r.category || (isAlum ? "Alumni" : "Technocrats")).trim(),
+              sortOrder: Number(r.sortOrder) || merged.length + 1,
+              isAlumni: isAlum,
+              classYear: r.classYear || "",
+              photoUrl: r.photoUrl || "",
+              email: r.email || "",
+              instagramId: r.instagramId || "",
+              discordId: r.discordId || "",
+            })
+          );
+        }
+        saveMembersList(merged);
+      }
+      showToast("✓ Roster imported");
+      return jsonResponse({ ok: true, imported: rows.length });
+    }
+
+    if (path === "/api/excel/push" && method === "POST") {
+      const members = await loadMembers();
+      showToast("✓ Roster synced");
+      return jsonResponse({ ok: true, count: members.length });
+    }
+
+    if (path === "/api/page-content" && method === "GET") {
+      return jsonResponse(readJsonStorage(PAGE_CONTENT_KEY, []));
+    }
+
+    const pageMatch = path.match(/^\/api\/page-content\/([^/]+)$/);
+    if (pageMatch) {
+      const pageId = decodeURIComponent(pageMatch[1]);
+      const pages = readJsonStorage(PAGE_CONTENT_KEY, []);
+      if (method === "GET") {
+        const hit = pages.find((p) => p.pageId === pageId);
+        return hit ? jsonResponse(hit) : jsonResponse({ error: "Not found" }, 404);
+      }
+      if (method === "PUT" || method === "PATCH" || method === "POST") {
+        const nextEntry = { pageId, content: String(body.content || ""), updatedAt: new Date().toISOString() };
+        const filtered = pages.filter((p) => p.pageId !== pageId);
+        writeJsonStorage(PAGE_CONTENT_KEY, [...filtered, nextEntry]);
+        showToast("✓ Page saved");
+        return jsonResponse(nextEntry);
+      }
+      if (method === "DELETE") {
+        writeJsonStorage(PAGE_CONTENT_KEY, pages.filter((p) => p.pageId !== pageId));
+        showToast("✓ Page reset");
+        return jsonResponse({ ok: true });
+      }
+    }
+
+    if (path === "/api/portal" && method === "GET") {
+      return jsonResponse(readJsonStorage(PORTAL_ITEMS_KEY, []));
+    }
+
+    if (path.startsWith("/api/portal")) {
+      const items = readJsonStorage(PORTAL_ITEMS_KEY, []);
+      const subId = path.slice("/api/portal/".length);
+      if (method === "POST") {
+        const created = { id: Date.now(), ...body };
+        writeJsonStorage(PORTAL_ITEMS_KEY, [...items, created]);
+        showToast("✓ Saved");
+        return jsonResponse(created, 201);
+      }
+      if (method === "PUT" || method === "PATCH") {
+        const updated = items.map((i) => (String(i.id) === subId ? { ...i, ...body } : i));
+        writeJsonStorage(PORTAL_ITEMS_KEY, updated);
+        showToast("✓ Saved");
+        return jsonResponse({ ok: true });
+      }
+      if (method === "DELETE") {
+        writeJsonStorage(PORTAL_ITEMS_KEY, items.filter((i) => String(i.id) !== subId));
+        showToast("✓ Removed");
+        return jsonResponse({ ok: true });
+      }
+      return jsonResponse(items.find((i) => String(i.id) === subId) || null);
+    }
+
+    if (path === "/api/comms/config") {
+      return jsonResponse({ channels: [] });
+    }
+
+    if (path.startsWith("/api/comms/")) {
+      return jsonResponse([]);
+    }
+
+    if (path.startsWith("/api/chat/")) {
+      const chats = readJsonStorage(CHAT_MESSAGES_KEY, []);
+      if (method === "GET") return jsonResponse(chats);
+      if (method === "POST") {
+        const msg = { id: Date.now(), ...body, createdAt: new Date().toISOString() };
+        writeJsonStorage(CHAT_MESSAGES_KEY, [...chats, msg]);
+        return jsonResponse(msg, 201);
+      }
+      if (method === "DELETE") {
+        const id = path.split("/").pop();
+        writeJsonStorage(CHAT_MESSAGES_KEY, chats.filter((c) => String(c.id) !== id));
+        return jsonResponse({ ok: true });
+      }
     }
 
     if (path === "/api/auth/lookup" && method === "POST") {
@@ -467,46 +801,44 @@
 
     if (path === "/api/auth/logout" && method === "POST") {
       localStorage.removeItem(SESSION_KEY);
+      showToast("✓ Signed out");
       return jsonResponse({ ok: true });
     }
 
     if (path === "/api/auth/email" && method === "PATCH") {
-      const session = readJsonStorage(SESSION_KEY, null);
-      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       const members = await loadMembers();
-      const updated = members.map((m) =>
-        m.memberId === session.memberId
-          ? { ...m, email: String(body.email || "").trim() }
-          : m
-      );
-      writeJsonStorage(MEMBERS_KEY, updated);
-      showToast("\u2713 Email saved");
-      return jsonResponse(findMember(updated, session.memberId));
+      const actor = await requireSession(members);
+      if (!actor) return jsonResponse({ error: "Unauthorized" }, 401);
+      const key = String(actor.memberId || "").toUpperCase();
+      const overridesMap = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
+      overridesMap[key] = { ...(overridesMap[key] || {}), email: String(body.email || "").trim() };
+      writeJsonStorage(PROFILE_OVERRIDES_KEY, overridesMap);
+      showToast("✓ Email saved");
+      return jsonResponse(applyAccessPolicy({ ...actor, email: String(body.email || "").trim() }));
     }
 
-    if (path === "/api/auth/profile" && method === "PUT") {
-      const session = readJsonStorage(SESSION_KEY, null);
-      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
+    if (path === "/api/auth/profile" && (method === "PUT" || method === "PATCH")) {
       const members = await loadMembers();
-      const current = findMember(members, session.memberId);
+      const current = await requireSession(members);
       if (!current) return jsonResponse({ error: "Unauthorized" }, 401);
       if (body.password) {
         if (!verifyPassword(current.memberId, body.currentPassword)) {
           return jsonResponse({ error: "Current password is incorrect." }, 400);
         }
         const customMap = readJsonStorage(PASSWORDS_KEY, {});
-        customMap[current.memberId] = String(body.password);
+        customMap[String(current.memberId || "").toUpperCase()] = String(body.password);
         writeJsonStorage(PASSWORDS_KEY, customMap);
       }
       const nextId = body.username
         ? String(body.username).trim()
         : current.memberId;
       const updated = members.map((m) =>
-        m.memberId === current.memberId ? { ...m, memberId: nextId } : m
+        m.memberId === current.memberId ? applyAccessPolicy({ ...m, memberId: nextId }) : m
       );
-      writeJsonStorage(MEMBERS_KEY, updated);
+      saveMembersList(updated);
+      const session = readJsonStorage(SESSION_KEY, {});
       writeJsonStorage(SESSION_KEY, { token: session.token, memberId: nextId });
-      showToast("\u2713 Profile saved");
+      showToast("✓ Profile saved");
       return jsonResponse(findMember(updated, nextId));
     }
 
