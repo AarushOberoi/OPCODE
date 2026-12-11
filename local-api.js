@@ -1,6 +1,6 @@
 (() => {
   const MEMBERS_KEY = "opcode_local_members";
-  const ROSTER_VERSION = "2026-12-12-akshaj-fix-22";
+  const ROSTER_VERSION = "2026-12-12-triman-fix-23";
   const ROSTER_VERSION_KEY = "opcode_local_members_version";
   const SESSION_KEY = "opcode_local_session";
   const PASSWORDS_KEY = "opcode_local_passwords";
