@@ -56771,38 +56771,34 @@ function sK() {
       , [M,w] = D.useState(!1)
       , [C,R] = D.useState("")
       , [P,O] = D.useState("");
-    function A(z, K=3e4) {
+    function A(z) {
         return new Promise( (Y, W) => {
             const F = new FileReader;
             F.onload = B => {
                 const X = new Image;
                 X.onload = () => {
-                    let te = 500
-                      , N = .85
-                      , Q = "";
-                    const ce = document.createElement("canvas")
-                      , xe = ce.getContext("2d");
+                    const targetLongEdge = 7680;
+                    const srcW = X.naturalWidth || X.width || targetLongEdge;
+                    const srcH = X.naturalHeight || X.height || targetLongEdge;
+                    const scale = targetLongEdge / Math.max(srcW, srcH);
+                    const outW = Math.max(1, Math.round(srcW * scale));
+                    const outH = Math.max(1, Math.round(srcH * scale));
+                    const ce = document.createElement("canvas");
+                    ce.width = outW;
+                    ce.height = outH;
+                    const xe = ce.getContext("2d");
                     if (!xe) {
-                        W(new Error("Canvas context failed"));
+                        Y(B.target?.result);
                         return
                     }
-                    for (let Re = 0; Re < 10; Re++) {
-                        let ve = X.width
-                          , Z = X.height;
-                        if ((ve > te || Z > te) && (ve > Z ? (Z = Math.round(Z * te / ve),
-                        ve = te) : (ve = Math.round(ve * te / Z),
-                        Z = te)),
-                        ce.width = ve,
-                        ce.height = Z,
-                        xe.clearRect(0, 0, ve, Z),
-                        xe.drawImage(X, 0, 0, ve, Z),
-                        Q = ce.toDataURL("image/jpeg", N),
-                        Q.length <= K)
-                            break;
-                        N > .55 ? N -= .1 : (te -= 50,
-                        N = .7)
+                    xe.imageSmoothingEnabled = !0;
+                    xe.imageSmoothingQuality = "high";
+                    xe.drawImage(X, 0, 0, outW, outH);
+                    try {
+                        Y(ce.toDataURL("image/png"))
+                    } catch {
+                        Y(B.target?.result)
                     }
-                    Y(Q)
                 }
                 ,
                 X.onerror = () => W(new Error("Failed to load image")),
