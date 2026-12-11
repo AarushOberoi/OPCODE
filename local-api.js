@@ -30,7 +30,15 @@
     } catch {}
   }
 
+  const ROSTER_VERSION = "2026-12-12-alumni-1";
+  const ROSTER_VERSION_KEY = "opcode_local_members_version";
+
   async function loadMembers() {
+    const storedVersion = localStorage.getItem(ROSTER_VERSION_KEY);
+    if (storedVersion !== ROSTER_VERSION) {
+      localStorage.removeItem(MEMBERS_KEY);
+      localStorage.setItem(ROSTER_VERSION_KEY, ROSTER_VERSION);
+    }
     const overrides = readJsonStorage(MEMBERS_KEY, null);
     if (Array.isArray(overrides) && overrides.length > 0) {
       return overrides;
