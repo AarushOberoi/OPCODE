@@ -1,31 +1,4 @@
 (() => {
-  const BLOCKED_PATHS = new Set([
-    "/members.json",
-    "/local-api.js",
-    "/wrangler.jsonc",
-    "/_worker.js",
-    "/.ds_store",
-  ]);
-  const pathname = window.location.pathname.toLowerCase();
-  const host = window.location.hostname.toLowerCase();
-  const hostParts = host.split(".");
-  const isBlockedSubdomain =
-    host !== "localhost" &&
-    host !== "127.0.0.1" &&
-    !(host.endsWith(".workers.dev") && hostParts.length === 3) &&
-    (hostParts.length > 3 || (hostParts.length === 3 && hostParts[0] !== "www"));
-
-  if (
-    isBlockedSubdomain ||
-    BLOCKED_PATHS.has(pathname) ||
-    /^\/\.[^/]+/.test(pathname) ||
-    pathname.includes("password")
-  ) {
-    try {
-      window.history.replaceState(null, "", "/__not_found__");
-    } catch {}
-  }
-
   const MEMBERS_KEY = "opcode_local_members";
   const ROSTER_VERSION = "2026-12-12-alumni-years-12";
   const ROSTER_VERSION_KEY = "opcode_local_members_version";
