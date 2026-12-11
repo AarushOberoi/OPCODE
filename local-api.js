@@ -78,6 +78,16 @@
     } catch {}
   }
 
+  const PROFILE_OVERRIDES_KEY = "opcode_local_profile_overrides";
+
+  function mergeProfileOverrides(member) {
+    if (!member) return member;
+    const overridesMap = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
+    const key = String(member.memberId || "").toUpperCase();
+    const patch = overridesMap[key];
+    return applyAccessPolicy(patch ? { ...member, ...patch } : member);
+  }
+
   async function loadMembers() {
     const storedVersion = localStorage.getItem(ROSTER_VERSION_KEY);
     if (storedVersion !== ROSTER_VERSION) {
@@ -86,14 +96,14 @@
     }
     const overrides = readJsonStorage(MEMBERS_KEY, null);
     if (Array.isArray(overrides) && overrides.length > 0) {
-      return overrides.map(applyAccessPolicy);
+      return overrides.map(mergeProfileOverrides);
     }
     try {
       const res = await nativeFetch("/members.json", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
-          return data.map(applyAccessPolicy);
+          return data.map(mergeProfileOverrides);
         }
       }
     } catch {}
@@ -182,9 +192,87 @@
         instagramId: body.instagramId || "",
         discordId: body.discordId || "",
       };
-      const updated = [...members, created];
+      const updated = [...members, applyAccessPolicy(created)];
       writeJsonStorage(MEMBERS_KEY, updated);
-      return jsonResponse(created, 201);
+      return jsonResponse(applyAccessPolicy(created), 201);
+    }
+
+    const memberProfileMatch = path.match(/^\/api\/members\/([^/]+)\/profile$/);
+    if (memberProfileMatch && method === "PATCH") {
+      const session = readJsonStorage(SESSION_KEY, null);
+      if (!session) return jsonResponse({ error: "Please sign in first." }, 401);
+      const members = await loadMembers();
+      const actor = findMember(members, session.memberId);
+      if (!actor) return jsonResponse({ error: "Unauthorized" }, 401);
+
+      const rawId = decodeURIComponent(memberProfileMatch[1]);
+      const target =
+        members.find(
+          (m) =>
+            String(m.id) === rawId ||
+            String(m.memberId || "").toLowerCase() === rawId.toLowerCase()
+        ) || actor;
+
+      if (target.memberId !== actor.memberId && !actor.isAdmin) {
+        return jsonResponse({ error: "You can only edit your own profile." }, 403);
+      }
+
+      const key = String(target.memberId || "").toUpperCase();
+      const overridesMap = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
+      const prev = overridesMap[key] || {};
+      const nextPatch = {
+        ...prev,
+        ...(Object.prototype.hasOwnProperty.call(body, "email")
+          ? { email: body.email ? String(body.email).trim() : "" }
+          : {}),
+        ...(Object.prototype.hasOwnProperty.call(body, "photoUrl")
+          ? { photoUrl: body.photoUrl ? String(body.photoUrl).trim() : "" }
+          : {}),
+        ...(Object.prototype.hasOwnProperty.call(body, "instagramId")
+          ? { instagramId: body.instagramId ? String(body.instagramId).trim() : "" }
+          : {}),
+        ...(Object.prototype.hasOwnProperty.call(body, "discordId")
+          ? { discordId: body.discordId ? String(body.discordId).trim() : "" }
+          : {}),
+      };
+      overridesMap[key] = nextPatch;
+      writeJsonStorage(PROFILE_OVERRIDES_KEY, overridesMap);
+
+      const merged = applyAccessPolicy({ ...target, ...nextPatch });
+      return jsonResponse(merged);
+    }
+
+    const memberPasswordMatch = path.match(/^\/api\/members\/([^/]+)\/password$/);
+    if (memberPasswordMatch && method === "PATCH") {
+      const session = readJsonStorage(SESSION_KEY, null);
+      if (!session) return jsonResponse({ error: "Please sign in first." }, 401);
+      const members = await loadMembers();
+      const actor = findMember(members, session.memberId);
+      if (!actor) return jsonResponse({ error: "Unauthorized" }, 401);
+
+      const rawId = decodeURIComponent(memberPasswordMatch[1]);
+      const target =
+        members.find(
+          (m) =>
+            String(m.id) === rawId ||
+            String(m.memberId || "").toLowerCase() === rawId.toLowerCase()
+        ) || actor;
+
+      const isSelf = target.memberId === actor.memberId;
+      if (!isSelf && !actor.isAdmin) {
+        return jsonResponse({ error: "You can only change your own password." }, 403);
+      }
+      if (isSelf && !verifyPassword(target.memberId, body.currentPassword)) {
+        return jsonResponse({ error: "Current password is incorrect." }, 400);
+      }
+      const nextPass = String(body.newPassword || "").trim();
+      if (!nextPass) {
+        return jsonResponse({ error: "New password cannot be empty." }, 400);
+      }
+      const customMap = readJsonStorage(PASSWORDS_KEY, {});
+      customMap[String(target.memberId || "").toUpperCase()] = nextPass;
+      writeJsonStorage(PASSWORDS_KEY, customMap);
+      return jsonResponse({ ok: true });
     }
 
     if (path === "/api/members/stats" && method === "GET") {
