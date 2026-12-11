@@ -171,7 +171,9 @@
         req.onsuccess = (ev) => {
           const cursor = ev.target.result;
           if (cursor) {
-            result[cursor.key] = cursor.value;
+            if (typeof cursor.value === "string" && cursor.value.length <= 12000000) {
+              result[cursor.key] = cursor.value;
+            }
             cursor.continue();
           } else {
             resolve(result);
