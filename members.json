@@ -6,7 +6,7 @@
     "role": "President",
     "category": "Top Table",
     "sortOrder": 1,
-    "isAlumni": false,
+    "isAlumni": true,
     "isAdmin": true,
     "isSuperAdmin": true,
     "isModerator": true,
