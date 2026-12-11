@@ -59133,6 +59133,11 @@ function _K() {
         T(""),
         w(!0);
         try {
+            const _tTarget = d?.find(it => String(it.id) === String(h) || String(it.memberId).toUpperCase() === String(h).toUpperCase());
+            const _actorIsAarush = String(r?.memberId || "").toUpperCase() === "OC10001" || String(r?.name || "").trim().toLowerCase() === "aarush oberoi";
+            if (h !== "bulk" && _tTarget && (String(_tTarget.memberId || "").toUpperCase() === "OC10001" || String(_tTarget.name || "").trim().toLowerCase() === "aarush oberoi") && !_actorIsAarush) {
+                throw new Error("Only Aarush Oberoi can change Aarush Oberoi's password.")
+            }
             const Ze = h === "bulk" ? "/api/members/bulk-password" : `/api/members/${h}/password`
               , Ke = await fetch(Ze, {
                 method: "PUT",
