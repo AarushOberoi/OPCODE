@@ -8206,7 +8206,7 @@ body:not(.ref-site-active):after {
 }
 
 .marquee-item:after {
-    content: "  ✦  ";
+    content: "  âœ¦  ";
     color: #fff6
 }
 
@@ -8909,7 +8909,7 @@ nav.oc-dock {
 }
 
 .xenium-checklist li:before {
-    content: "▸";
+    content: "â–¸";
     color: #fd5c11;
     position: absolute;
     left: 0
@@ -9999,3 +9999,162 @@ nav.site-nav {
 }
 
 ::selection{background:rgba(253,92,17,.35);color:#fff}
+
+/* === OPCODE UNIFIED HEADER & FULL-MENU FIT === */
+#navbar.navbar {
+    min-height: var(--nav-height);
+    z-index: 1000;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+}
+
+#navbar .navbar__inner {
+    min-height: var(--nav-height);
+    max-width: var(--max-width);
+    justify-content: space-between;
+    align-items: center;
+    margin-inline: auto;
+    padding: 0.5rem 2rem;
+    display: flex;
+    position: relative;
+}
+
+#navbar .navbar__logo {
+    flex-direction: column;
+    flex-shrink: 0;
+    align-items: flex-start;
+    gap: 4px;
+    display: flex;
+    text-decoration: none;
+}
+
+#navbar .navbar__logo-wrap {
+    align-items: center;
+    gap: clamp(8px, 1.5vw, 14px);
+    display: flex;
+}
+
+#navbar .navbar__logo img {
+    object-fit: contain;
+    width: auto;
+    height: clamp(38px, 5.5vw, 52px);
+}
+
+#navbar .navbar__logo-text {
+    font-family: var(--font-opcode), "Bebas Neue", sans-serif;
+    color: var(--text-primary);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-size: clamp(1.8rem, 3.2vw, 2.8rem);
+    font-weight: 400;
+    line-height: 1;
+}
+
+#navbar .navbar__motto {
+    font-family: var(--font-mono);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    opacity: 0.6;
+    text-align: left;
+    padding-left: 2px;
+    font-size: 11px !important;
+    line-height: 1;
+}
+
+.nav-overlay {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.nav-overlay__panel {
+    padding: 0.85rem clamp(1.25rem, 4.5vw, 3.75rem) 1rem;
+    min-height: 100%;
+    justify-content: space-between;
+}
+
+.nav-overlay__head {
+    padding-bottom: 0.65rem;
+    flex-shrink: 0;
+}
+
+.nav-overlay__logo img {
+    height: 34px;
+}
+
+.nav-overlay__logo-text {
+    font-size: 1.45rem;
+}
+
+.nav-overlay__nav {
+    padding-block: 0.6rem;
+    gap: 0;
+}
+
+.nav-overlay__item {
+    padding: 0.5rem 0;
+    gap: 0.85rem;
+}
+
+.nav-overlay__item-label {
+    font-size: clamp(1.4rem, 2.8vw, 2.3rem);
+    line-height: 1.05;
+}
+
+.nav-overlay__nav--portal {
+    align-content: center;
+}
+
+.nav-overlay__nav--portal .nav-overlay__item {
+    padding: 0.45rem 0;
+}
+
+.nav-overlay__nav--portal .nav-overlay__item-label {
+    font-size: clamp(1.25rem, 2.2vw, 1.95rem);
+    line-height: 1.05;
+}
+
+.nav-overlay__item--exit {
+    margin-top: 0.35rem;
+    border-top: 1px dashed rgba(255, 255, 255, 0.14);
+    padding-top: 0.55rem;
+}
+
+@media (min-width: 700px) {
+    .nav-overlay__nav--portal {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 2.25rem;
+        row-gap: 0.15rem;
+        align-content: center;
+    }
+
+    .nav-overlay__item--exit {
+        grid-column: 1 / -1;
+    }
+}
+
+.nav-overlay__foot {
+    padding-top: 0.65rem;
+    gap: 0.45rem;
+    flex-shrink: 0;
+}
+
+.nav-overlay__foot-ctas {
+    gap: 0.75rem;
+}
+
+.nav-overlay__cta {
+    padding: 0.55rem 1.25rem;
+    font-size: 1.15rem;
+}
+
+.nav-overlay__logout {
+    padding: 0.2rem 0;
+}
+
+.nav-overlay__motto {
+    padding-top: 0.2rem;
+}
