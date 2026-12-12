@@ -23902,6 +23902,9 @@ const lG = [{
     href: "/alumni",
     label: "Alumni"
 }, {
+    href: "/jr-team",
+    label: "Jr Team"
+}, {
     href: "/gallery",
     label: "Gallery"
 }, {
