@@ -24050,7 +24050,7 @@ function WC() {
             onClick: M
         }), v.jsxs("div", {
             ref: y,
-            className: `nav-overlay${r ? " nav-overlay--open" : ""}`,
+            className: `nav-overlay${r ? " nav-overlay--open" : ""}${d ? " nav-overlay--portal" : ""}`,
             "aria-hidden": !r,
             role: "dialog",
             "aria-modal": r,
@@ -56908,7 +56908,7 @@ function sK() {
         })]
     })
 }
-const NL = ["Top Table", "Core Team", "Technocrats"];
+const NL = ["Top Table", "Leadership", "Core Team", "Technocrats", "Alumni"];
 function z2(n) {
     const e = [...n].sort( (t, i) => (t.sortOrder ?? 0) - (i.sortOrder ?? 0));
     return NL.map(t => e.filter(i => i.category === t))
@@ -59447,6 +59447,8 @@ function _K() {
                             children: [v.jsx("option", {
                                 children: "Top Table"
                             }), v.jsx("option", {
+                                children: "Leadership"
+                            }), v.jsx("option", {
                                 children: "Core Team"
                             }), v.jsx("option", {
                                 children: "Technocrats"
@@ -59717,6 +59719,8 @@ function _K() {
                             ,
                             children: [v.jsx("option", {
                                 children: "Top Table"
+                            }), v.jsx("option", {
+                                children: "Leadership"
                             }), v.jsx("option", {
                                 children: "Core Team"
                             }), v.jsx("option", {
@@ -61031,7 +61035,7 @@ function SK() {
                     )]
                 }), v.jsxs("div", {
                     style: {
-                        background: "#0d0f16",
+                        background: "#000000",
                         borderTop: "1px solid rgba(255,255,255,0.06)",
                         padding: "16px 24px",
                         borderRadius: "0 0 12px 12px",
