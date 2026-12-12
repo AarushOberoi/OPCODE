@@ -6,7 +6,7 @@
   const PORTAL_ITEMS_KEY = "opcode_local_portal_items";
   const CHAT_MESSAGES_KEY = "opcode_local_chat_messages";
   const PROFILE_OVERRIDES_KEY = "opcode_local_profile_overrides";
-  const ROSTER_VERSION = "2026-12-12-triman-fix-23";
+  const ROSTER_VERSION = "2026-12-12-ocm-prefix-24";
   const ROSTER_VERSION_KEY = "opcode_local_members_version";
   const SESSION_KEY = "opcode_local_session";
   const PASSWORDS_KEY = "opcode_local_passwords";
@@ -261,9 +261,20 @@
     writeJsonStorage(MEMBERS_KEY, members.map(stripPhotoForStorage));
   }
 
-  function nextMemberId(members, isAlumni = false) {
-    const prefix = isAlumni ? "OCA1000" : "OC1000";
-    const pattern = isAlumni ? /^OCA1000(\d+)$/i : /^OC1000(\d+)$/i;
+  function isMentorEntry(entry) {
+    if (!entry) return false;
+    const cat = String(entry.category || "").trim().toLowerCase();
+    const role = String(entry.role || "").trim().toLowerCase();
+    return cat === "mentors" || cat === "mentor" || role.includes("mentor") || role.includes("teacher in charge");
+  }
+
+  function nextMemberId(members, isAlumni = false, isMentor = false) {
+    const prefix = isMentor ? "OCM1000" : isAlumni ? "OCA1000" : "OC1000";
+    const pattern = isMentor
+      ? /^OCM1000(\d+)$/i
+      : isAlumni
+        ? /^OCA1000(\d+)$/i
+        : /^OC1000(\d+)$/i;
     let maxNum = 0;
     for (const m of members) {
       const match = String(m.memberId || "").match(pattern);
@@ -337,10 +348,11 @@
     if (path === "/api/members" && method === "POST") {
       const members = await loadMembers();
       const isAlumniMember = Boolean(body.isAlumni || body.category === "Alumni");
+      const isMentorMember = !isAlumniMember && isMentorEntry(body);
       const memberId =
-        body.memberId && /^OCA?1000\d+$/i.test(String(body.memberId).trim())
+        body.memberId && /^OC[AM]?1000\d+$/i.test(String(body.memberId).trim())
           ? String(body.memberId).trim().toUpperCase()
-          : nextMemberId(members, isAlumniMember);
+          : nextMemberId(members, isAlumniMember, isMentorMember);
       const rawCreated = {
         id: members.reduce((acc, m) => Math.max(acc, Number(m.id) || 0), 0) + 1,
         memberId,
@@ -407,6 +419,87 @@
       return jsonResponse({ ok: true, count: members.length });
     }
 
+    async function applyMemberIdChange(members, target, rawNewId) {
+      const nextId = String(rawNewId || "").trim().toUpperCase();
+      if (!nextId || /\s/.test(nextId) || nextId.length < 3 || nextId.length > 24) {
+        return { error: "Use 3 to 24 characters with no spaces.", status: 400 };
+      }
+      const oldKey = String(target.memberId || "").toUpperCase();
+      if (nextId === oldKey) {
+        return { member: target, status: 200 };
+      }
+      const collision = members.some(
+        (m) => m.id !== target.id && String(m.memberId || "").toUpperCase() === nextId
+      );
+      if (collision) {
+        return { error: `Member ID ${nextId} is already assigned.`, status: 409 };
+      }
+
+      const overridesMap = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
+      if (overridesMap[oldKey]) {
+        overridesMap[nextId] = { ...overridesMap[oldKey] };
+        if (overridesMap[nextId].photoUrl === `idb://${oldKey}`) {
+          overridesMap[nextId].photoUrl = `idb://${nextId}`;
+        }
+        delete overridesMap[oldKey];
+        writeJsonStorage(PROFILE_OVERRIDES_KEY, overridesMap);
+      }
+
+      const photoMap = await loadAllPhotosIdb();
+      if (photoMap[oldKey]) {
+        await savePhotoIdb(nextId, photoMap[oldKey]);
+        await savePhotoIdb(oldKey, null);
+      }
+
+      const customPw = readJsonStorage(PASSWORDS_KEY, {});
+      if (Object.prototype.hasOwnProperty.call(customPw, oldKey)) {
+        customPw[nextId] = customPw[oldKey];
+        delete customPw[oldKey];
+        writeJsonStorage(PASSWORDS_KEY, customPw);
+      }
+
+      const revoked = new Set(
+        readJsonStorage(REVOKED_ADMINS_KEY, []).map((v) => String(v).toUpperCase())
+      );
+      if (revoked.has(oldKey)) {
+        revoked.delete(oldKey);
+        revoked.add(nextId);
+        writeJsonStorage(REVOKED_ADMINS_KEY, Array.from(revoked));
+      }
+
+      const updatedTarget = applyAccessPolicy({
+        ...target,
+        memberId: nextId,
+        ...(target.photoUrl === `idb://${oldKey}` ? { photoUrl: `idb://${nextId}` } : {}),
+      });
+      const updatedList = members.map((m) =>
+        String(m.memberId || "").toUpperCase() === oldKey ? updatedTarget : m
+      );
+      saveMembersList(updatedList);
+
+      const session = readJsonStorage(SESSION_KEY, null);
+      if (session && String(session.memberId || "").toUpperCase() === oldKey) {
+        writeJsonStorage(SESSION_KEY, { token: session.token, memberId: nextId });
+      }
+      return { member: updatedTarget, status: 200 };
+    }
+
+    const memberIdMatch = path.match(/^\/api\/members\/([^/]+)\/id$/);
+    if (memberIdMatch && (method === "PATCH" || method === "PUT" || method === "POST")) {
+      const members = await loadMembers();
+      const actor = await requireSession(members);
+      if (!actor || !isAarushMember(actor)) {
+        showToast("\u26a0 Only Aarush Oberoi can change IDs");
+        return jsonResponse({ error: "Only Aarush Oberoi can change member IDs." }, 403);
+      }
+      const target = findMember(members, decodeURIComponent(memberIdMatch[1]));
+      if (!target) return jsonResponse({ error: "Member not found." }, 404);
+      const res = await applyMemberIdChange(members, target, body.memberId ?? body.newId);
+      if (res.error) return jsonResponse({ error: res.error }, res.status);
+      showToast(`\u2713 ID updated to ${res.member.memberId}`);
+      return jsonResponse(res.member);
+    }
+
     const memberAdminMatch = path.match(/^\/api\/members\/([^/]+)\/admin$/);
     if (memberAdminMatch && (method === "PATCH" || method === "PUT")) {
       const members = await loadMembers();
@@ -436,6 +529,13 @@
         (nextIsAlumni ||
           nextCategory === "Alumni" ||
           String(nextRole || "").trim().toLowerCase() !== "president");
+      const triesIdChange =
+        body.memberId !== undefined &&
+        String(body.memberId || "").trim().toUpperCase() !== String(target.memberId || "").toUpperCase();
+      if (!actorIsAarush && triesIdChange) {
+        showToast("\u26a0 Only Aarush Oberoi can change IDs");
+        return jsonResponse({ error: "Only Aarush Oberoi can change member IDs." }, 403);
+      }
       if (!actorIsAarush && (isAarushMember(target) || triesExplicitRevoke || wouldStripAdminByChange)) {
         showToast("\u26a0 Only Aarush Oberoi can revoke powers");
         return jsonResponse(
@@ -472,9 +572,14 @@
       if (body.photoUrl && String(body.photoUrl).startsWith("data:")) {
         await savePhotoIdb(key, String(body.photoUrl));
       }
-      const merged = applyAccessPolicy(mergedRaw);
+      let merged = applyAccessPolicy(mergedRaw);
       const updated = members.map((m) => (m.memberId === target.memberId ? merged : m));
       saveMembersList(updated);
+      if (actorIsAarush && triesIdChange) {
+        const idRes = await applyMemberIdChange(updated, merged, body.memberId);
+        if (idRes.error) return jsonResponse({ error: idRes.error }, idRes.status);
+        merged = idRes.member;
+      }
       showToast("✓ Member updated");
       return jsonResponse(merged);
     }
@@ -664,7 +769,8 @@
         for (const r of rows) {
           if (!r || !r.name) continue;
           const isAlum = Boolean(r.isAlumni || r.category === "Alumni");
-          const mid = r.memberId || nextMemberId(merged, isAlum);
+          const isMent = !isAlum && isMentorEntry(r);
+          const mid = r.memberId || nextMemberId(merged, isAlum, isMent);
           merged.push(
             applyAccessPolicy({
               id: merged.reduce((acc, m) => Math.max(acc, Number(m.id) || 0), 0) + 1,
@@ -870,17 +976,21 @@
         customMap[String(current.memberId || "").toUpperCase()] = String(body.password);
         writeJsonStorage(PASSWORDS_KEY, customMap);
       }
-      const nextId = body.username
-        ? String(body.username).trim()
-        : current.memberId;
-      const updated = members.map((m) =>
-        m.memberId === current.memberId ? applyAccessPolicy({ ...m, memberId: nextId }) : m
-      );
-      saveMembersList(updated);
-      const session = readJsonStorage(SESSION_KEY, {});
-      writeJsonStorage(SESSION_KEY, { token: session.token, memberId: nextId });
+      if (
+        body.username &&
+        String(body.username).trim().toUpperCase() !== String(current.memberId || "").toUpperCase()
+      ) {
+        if (!isAarushMember(current)) {
+          showToast("\u26a0 Only Aarush Oberoi can change IDs");
+          return jsonResponse({ error: "Only Aarush Oberoi can change member IDs." }, 403);
+        }
+        const idRes = await applyMemberIdChange(members, current, body.username);
+        if (idRes.error) return jsonResponse({ error: idRes.error }, idRes.status);
+        showToast("✓ Profile saved");
+        return jsonResponse(idRes.member);
+      }
       showToast("✓ Profile saved");
-      return jsonResponse(findMember(updated, nextId));
+      return jsonResponse(current);
     }
 
     return null;
@@ -1022,10 +1132,147 @@
     } catch {}
   }
 
+  async function mountMemberIdEditor() {
+    try {
+      const session = readJsonStorage(SESSION_KEY, null);
+      const p = window.location.pathname.toLowerCase();
+      if (!session || !(p.startsWith("/portal") || p.startsWith("/admin"))) {
+        const old = document.getElementById("opcode-id-manager");
+        if (old) old.remove();
+        return;
+      }
+      const members = await loadMembers();
+      const actor = findMember(members, session.memberId);
+      if (!actor || !isAarushMember(actor)) {
+        const old = document.getElementById("opcode-id-manager");
+        if (old) old.remove();
+        return;
+      }
+      const anchor =
+        document.getElementById("opcode-username-card") ||
+        document.querySelector(".portal-section") ||
+        document.querySelector("form");
+      if (!anchor || document.getElementById("opcode-id-manager")) return;
+
+      const box = document.createElement("div");
+      box.id = "opcode-id-manager";
+      Object.assign(box.style, {
+        marginTop: "14px",
+        padding: "16px",
+        border: "1px solid rgba(253, 92, 17, 0.35)",
+        background: "rgba(13, 13, 16, 0.72)",
+        display: "flex",
+        flexDirection: "column",
+        gap: "10px",
+      });
+
+      const title = document.createElement("label");
+      title.textContent = "ADMIN — CHANGE ANY MEMBER ID (AARUSH OBEROI ONLY)";
+      Object.assign(title.style, {
+        fontFamily: "'Share Tech Mono', monospace",
+        fontSize: "11px",
+        letterSpacing: "0.1em",
+        color: "#fd5c11",
+      });
+
+      const row = document.createElement("div");
+      Object.assign(row.style, { display: "flex", gap: "10px", flexWrap: "wrap" });
+
+      const select = document.createElement("select");
+      Object.assign(select.style, {
+        flex: "1 1 220px",
+        padding: "10px 12px",
+        background: "#09090c",
+        color: "#ffffff",
+        border: "1px solid rgba(255, 255, 255, 0.18)",
+        fontFamily: "'Share Tech Mono', monospace",
+        fontSize: "12px",
+      });
+      for (const m of members) {
+        const opt = document.createElement("option");
+        opt.value = m.memberId;
+        opt.textContent = `${m.memberId} — ${m.name} (${m.category})`;
+        select.appendChild(opt);
+      }
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = select.value;
+      input.placeholder = "New ID (e.g. OC10001, OCA10001, OCM10001)";
+      Object.assign(input.style, {
+        flex: "0 1 200px",
+        padding: "10px 12px",
+        background: "#09090c",
+        color: "#ffffff",
+        border: "1px solid rgba(255, 255, 255, 0.18)",
+        fontFamily: "'Share Tech Mono', monospace",
+        fontSize: "13px",
+      });
+      select.addEventListener("change", () => {
+        input.value = select.value;
+      });
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "CHANGE ID";
+      btn.className = "portal-btn";
+      Object.assign(btn.style, {
+        padding: "10px 16px",
+        background: "#fd5c11",
+        color: "#09090c",
+        border: "none",
+        fontFamily: "'Share Tech Mono', monospace",
+        fontSize: "12px",
+        letterSpacing: "0.08em",
+        cursor: "pointer",
+      });
+
+      const msg = document.createElement("div");
+      Object.assign(msg.style, {
+        fontFamily: "'Share Tech Mono', monospace",
+        fontSize: "11px",
+        color: "#ffffff",
+      });
+
+      btn.addEventListener("click", async () => {
+        msg.textContent = "";
+        const res = await fetch(`/api/members/${encodeURIComponent(select.value)}/id`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ memberId: input.value.trim() }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          msg.style.color = "#ff7533";
+          msg.textContent = data.error || "Could not update ID.";
+          return;
+        }
+        const opt = Array.from(select.options).find((o) => o.value === select.value);
+        if (opt) {
+          opt.value = data.memberId;
+          opt.textContent = `${data.memberId} — ${data.name} (${data.category})`;
+          select.value = data.memberId;
+        }
+        input.value = data.memberId;
+        msg.style.color = "#ffffff";
+        msg.textContent = `✓ Updated ID to ${data.memberId}.`;
+      });
+
+      row.appendChild(select);
+      row.appendChild(input);
+      row.appendChild(btn);
+      box.appendChild(title);
+      box.appendChild(row);
+      box.appendChild(msg);
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    } catch {}
+  }
+
   if (typeof window !== "undefined") {
-    const obs = new MutationObserver(() => mountUsernameEditor());
+    const obs = new MutationObserver(() => { mountUsernameEditor(); mountMemberIdEditor(); });
     document.addEventListener("DOMContentLoaded", () => {
       mountUsernameEditor();
+      mountMemberIdEditor();
       obs.observe(document.body, { childList: true, subtree: true });
     });
   }
