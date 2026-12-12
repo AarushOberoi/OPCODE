@@ -709,17 +709,67 @@
       });
     }
 
+    const normalizeJrMembers = (rawList) => {
+      const list = Array.isArray(rawList) ? rawList : [];
+      let changed = false;
+      const used = new Set(
+        list.map((m) => String(m && m.memberId || "").trim().toUpperCase()).filter(Boolean)
+      );
+      let nextSeq = 1;
+      for (const m of list) {
+        const match = String(m && m.memberId || "").match(/^OCJ1000(\d+)$/i);
+        if (match) nextSeq = Math.max(nextSeq, Number(match[1]) + 1);
+      }
+      const normalized = list.map((m, idx) => {
+        if (!m || typeof m !== "object") return m;
+        let memberId = String(m.memberId || "").trim();
+        if (!memberId || memberId === "undefined" || memberId === "null") {
+          while (used.has(`OCJ1000${nextSeq}`)) nextSeq += 1;
+          memberId = `OCJ1000${nextSeq}`;
+          used.add(memberId.toUpperCase());
+          nextSeq += 1;
+          changed = true;
+        }
+        const id = m.id !== undefined && m.id !== null && String(m.id) !== "" ? m.id : idx + 1;
+        if (id !== m.id) changed = true;
+        const sortOrder = Number.isFinite(Number(m.sortOrder)) ? Number(m.sortOrder) : 0;
+        if (sortOrder !== m.sortOrder) changed = true;
+        return { ...m, id, memberId, sortOrder };
+      });
+      if (changed) writeJsonStorage(JR_MEMBERS_KEY, normalized);
+      return normalized;
+    };
+
+    const matchesJrIdentifier = (m, key) => {
+      if (!m || !key) return false;
+      const norm = String(key).trim().toLowerCase();
+      return (
+        String(m.memberId || "").trim().toLowerCase() === norm ||
+        String(m.id ?? "").trim().toLowerCase() === norm ||
+        String(m.name || "").trim().toLowerCase() === norm
+      );
+    };
+
     if (path === "/api/jr-members" && method === "GET") {
-      return jsonResponse(readJsonStorage(JR_MEMBERS_KEY, []));
+      return jsonResponse(normalizeJrMembers(readJsonStorage(JR_MEMBERS_KEY, [])));
     }
 
     if (path === "/api/jr-members" && method === "POST") {
-      const list = readJsonStorage(JR_MEMBERS_KEY, []);
+      const list = normalizeJrMembers(readJsonStorage(JR_MEMBERS_KEY, []));
+      let nextSeq = 1;
+      const used = new Set(list.map((m) => String(m.memberId || "").toUpperCase()));
+      for (const m of list) {
+        const match = String(m.memberId || "").match(/^OCJ1000(\d+)$/i);
+        if (match) nextSeq = Math.max(nextSeq, Number(match[1]) + 1);
+      }
+      while (used.has(`OCJ1000${nextSeq}`)) nextSeq += 1;
       const created = {
         id: list.reduce((acc, m) => Math.max(acc, Number(m.id) || 0), 0) + 1,
+        memberId: String(body.memberId || `OCJ1000${nextSeq}`).trim(),
         name: String(body.name || "").trim(),
         role: String(body.role || "Jr. Technocrat").trim(),
         category: String(body.category || "Jr. Team").trim(),
+        sortOrder: Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 0,
         photoUrl: body.photoUrl ? String(body.photoUrl).trim() : "",
       };
       writeJsonStorage(JR_MEMBERS_KEY, [...list, created]);
@@ -730,17 +780,18 @@
     const jrMatch = path.match(/^\/api\/jr-members\/([^/]+)$/);
     if (jrMatch) {
       const id = decodeURIComponent(jrMatch[1]);
-      const list = readJsonStorage(JR_MEMBERS_KEY, []);
+      const list = normalizeJrMembers(readJsonStorage(JR_MEMBERS_KEY, []));
       if (method === "DELETE") {
-        writeJsonStorage(JR_MEMBERS_KEY, list.filter((m) => String(m.id) !== id));
-        showToast("✓ Jr. Member removed");
-        return jsonResponse({ ok: true });
+        const remaining = list.filter((m) => !matchesJrIdentifier(m, id));
+        writeJsonStorage(JR_MEMBERS_KEY, remaining);
+        showToast("✓ Jr. Technocrat deleted");
+        return jsonResponse({ ok: true, deletedId: id, remainingCount: remaining.length });
       }
       if (method === "PATCH" || method === "PUT") {
-        const updated = list.map((m) => (String(m.id) === id ? { ...m, ...body } : m));
+        const updated = list.map((m) => (matchesJrIdentifier(m, id) ? { ...m, ...body } : m));
         writeJsonStorage(JR_MEMBERS_KEY, updated);
         showToast("✓ Jr. Member updated");
-        return jsonResponse(updated.find((m) => String(m.id) === id) || { ok: true });
+        return jsonResponse(updated.find((m) => matchesJrIdentifier(m, id)) || { ok: true });
       }
     }
 
