@@ -286,6 +286,80 @@
     return `${prefix}${maxNum + 1}`;
   }
 
+  function isJrMemberRecord(m) {
+    return Boolean(
+      m &&
+        (m.isJrMember ||
+          String(m.category || "").trim().toLowerCase() === "jr. team" ||
+          /^OCJ/i.test(String(m.memberId || "").trim()))
+    );
+  }
+
+  function normalizeJrList(rawList) {
+    const list = Array.isArray(rawList) ? rawList : [];
+    let changed = false;
+    const used = new Set(
+      list.map((m) => String((m && m.memberId) || "").trim().toUpperCase()).filter(Boolean)
+    );
+    let nextSeq = 1;
+    for (const m of list) {
+      const match = String((m && m.memberId) || "").match(/^OCJ1000(\d+)$/i);
+      if (match) nextSeq = Math.max(nextSeq, Number(match[1]) + 1);
+    }
+    const normalized = list.map((m, idx) => {
+      if (!m || typeof m !== "object") return m;
+      let memberId = String(m.memberId || "").trim();
+      if (!memberId || memberId === "undefined" || memberId === "null") {
+        while (used.has(`OCJ1000${nextSeq}`)) nextSeq += 1;
+        memberId = `OCJ1000${nextSeq}`;
+        used.add(memberId.toUpperCase());
+        nextSeq += 1;
+        changed = true;
+      }
+      const id = m.id !== undefined && m.id !== null && String(m.id) !== "" ? m.id : idx + 1;
+      if (id !== m.id) changed = true;
+      const sortOrder = Number.isFinite(Number(m.sortOrder)) ? Number(m.sortOrder) : 0;
+      if (sortOrder !== m.sortOrder) changed = true;
+      return { ...m, id, memberId, sortOrder };
+    });
+    if (changed) writeJsonStorage(JR_MEMBERS_KEY, normalized);
+    return normalized;
+  }
+
+  async function loadJrAccounts() {
+    const photoMap = await loadAllPhotosIdb();
+    return normalizeJrList(readJsonStorage(JR_MEMBERS_KEY, [])).map((m) =>
+      mergeProfileOverrides(
+        {
+          ...m,
+          category: m.category || "Jr. Team",
+          role: m.role || "Jr. Technocrat",
+          isJrMember: true,
+          isAlumni: false,
+          isAdmin: false,
+          isSuperAdmin: false,
+          isModerator: false,
+          isLead: false,
+          permissions: [],
+        },
+        photoMap
+      )
+    );
+  }
+
+  async function loadAllAccounts() {
+    const [main, jr] = await Promise.all([loadMembers(), loadJrAccounts()]);
+    const seen = new Set(main.map((m) => String(m.memberId || "").toUpperCase()));
+    return [...main, ...jr.filter((m) => !seen.has(String(m.memberId || "").toUpperCase()))];
+  }
+
+  function sanitizePublicJr(m) {
+    const copy = { ...m };
+    delete copy.loginUsername;
+    delete copy.password;
+    return copy;
+  }
+
   function findMember(members, identifier) {
     const needle = String(identifier || "").trim().toLowerCase();
     if (!needle) return null;
@@ -586,7 +660,7 @@
 
     const memberProfileMatch = path.match(/^\/api\/members\/([^/]+)\/profile$/);
     if (memberProfileMatch && (method === "PATCH" || method === "PUT")) {
-      const members = await loadMembers();
+      const members = await loadAllAccounts();
       const actor = await requireSession(members);
       if (!actor) return jsonResponse({ error: "Please sign in first." }, 401);
 
@@ -637,7 +711,7 @@
 
     const memberPasswordMatch = path.match(/^\/api\/members\/([^/]+)\/password$/);
     if (memberPasswordMatch && (method === "PATCH" || method === "PUT")) {
-      const members = await loadMembers();
+      const members = await loadAllAccounts();
       const actor = await requireSession(members);
       if (!actor) return jsonResponse({ error: "Please sign in first." }, 401);
 
@@ -750,8 +824,32 @@
       );
     };
 
+    {
+      const activeSession = readJsonStorage(SESSION_KEY, null);
+      const reqToken = getAuthToken(headers) || localStorage.getItem("token") || "";
+      if (activeSession && reqToken && activeSession.token === reqToken && /^OCJ/i.test(String(activeSession.memberId || ""))) {
+        const selfId = String(activeSession.memberId || "").toUpperCase();
+        const isSelfProfileApi =
+          path.startsWith("/api/auth/") ||
+          new RegExp(`^/api/members/${selfId}/(profile|password)$`, "i").test(path);
+        const isRestrictedJrPath =
+          path.startsWith("/api/chat/") ||
+          path.startsWith("/api/comms/") ||
+          path.startsWith("/api/portal") ||
+          path.startsWith("/api/excel/") ||
+          (path === "/api/members" && method !== "GET") ||
+          (path.startsWith("/api/members/") && !isSelfProfileApi) ||
+          (path.startsWith("/api/jr-members") && method !== "GET") ||
+          (path.startsWith("/api/page-content") && method !== "GET");
+        if (isRestrictedJrPath) {
+          return jsonResponse({ error: "Jr. Team accounts can only access their own profile." }, 403);
+        }
+      }
+    }
+
     if (path === "/api/jr-members" && method === "GET") {
-      return jsonResponse(normalizeJrMembers(readJsonStorage(JR_MEMBERS_KEY, [])));
+      const jr = await loadJrAccounts();
+      return jsonResponse(jr.map(sanitizePublicJr));
     }
 
     if (path === "/api/jr-members" && method === "POST") {
@@ -928,7 +1026,7 @@
     }
 
     if (path === "/api/auth/lookup" && method === "POST") {
-      const members = await loadMembers();
+      const members = await loadAllAccounts();
       const member = findMember(members, body.username);
       if (!member) {
         return jsonResponse({ error: "No member found." }, 404);
@@ -941,7 +1039,7 @@
     }
 
     if (path === "/api/auth/login" && method === "POST") {
-      const members = await loadMembers();
+      const members = await loadAllAccounts();
       const member = findMember(members, body.username);
       if (!member || !verifyPassword(member.memberId, body.password)) {
         return jsonResponse({ error: "Invalid credentials." }, 401);
@@ -961,7 +1059,7 @@
       if (!token || !session || session.token !== token) {
         return jsonResponse({ error: "Unauthorized" }, 401);
       }
-      const members = await loadMembers();
+      const members = await loadAllAccounts();
       const member = findMember(members, session.memberId);
       if (!member) {
         return jsonResponse({ error: "Unauthorized" }, 401);
@@ -976,7 +1074,7 @@
     }
 
     if (path === "/api/auth/username" && (method === "POST" || method === "PUT" || method === "PATCH")) {
-      const members = await loadMembers();
+      const members = await loadAllAccounts();
       const actor = await requireSession(members);
       if (!actor) return jsonResponse({ error: "Please sign in first." }, 401);
       const nextUsername = String(body.username || "").trim();
@@ -1004,7 +1102,7 @@
     }
 
     if (path === "/api/auth/email" && method === "PATCH") {
-      const members = await loadMembers();
+      const members = await loadAllAccounts();
       const actor = await requireSession(members);
       if (!actor) return jsonResponse({ error: "Unauthorized" }, 401);
       const key = String(actor.memberId || "").toUpperCase();
@@ -1016,7 +1114,7 @@
     }
 
     if (path === "/api/auth/profile" && (method === "PUT" || method === "PATCH")) {
-      const members = await loadMembers();
+      const members = await loadAllAccounts();
       const current = await requireSession(members);
       if (!current) return jsonResponse({ error: "Unauthorized" }, 401);
       if (body.password) {
