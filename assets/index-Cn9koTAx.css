@@ -10113,25 +10113,27 @@ nav.site-nav {
     display: flex;
     flex-direction: column;
     flex: 1;
-    justify-content: center;
+    justify-content: space-between;
     gap: 0;
-    padding-block: clamp(0.3rem, 0.9vh, 0.85rem);
+    padding-block: clamp(0.25rem, 0.7vh, 0.65rem);
 }
 
 .nav-overlay--portal .nav-overlay__item {
-    padding: clamp(0.26rem, 0.72vh, 0.52rem) 0;
-    gap: 0.9rem;
+    flex: 1;
+    min-height: 0;
+    padding: clamp(0.22rem, 0.55vh, 0.55rem) 0;
+    gap: 1rem;
 }
 
 .nav-overlay--portal .nav-overlay__item-label {
-    font-size: clamp(1.2rem, min(4.2vw, 3.3vh), 2.15rem);
+    font-size: clamp(1.65rem, min(5.5vw, 5.2vh), 3.1rem);
     line-height: 1;
 }
 
 .nav-overlay--portal .nav-overlay__item--exit {
-    margin-top: clamp(0.25rem, 0.6vh, 0.5rem);
+    margin-top: clamp(0.15rem, 0.35vh, 0.35rem);
     border-top: 1px dashed rgba(255, 255, 255, 0.14);
-    padding-top: clamp(0.32rem, 0.8vh, 0.6rem);
+    padding-top: clamp(0.28rem, 0.6vh, 0.55rem);
 }
 
 .nav-overlay--portal .nav-overlay__foot {
