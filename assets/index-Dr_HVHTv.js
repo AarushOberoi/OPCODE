@@ -23964,7 +23964,7 @@ function WC() {
     }
     , [d]);
     const m = t
-      , g = cG.filter(R => !(R.adminOnly && !X0(m)))
+      , g = (m && (m.isJrMember || m.category === "Jr. Team" || /^OCJ/i.test(String(m.memberId || ""))) ? cG.filter(R => R.href === "/portal/profile") : cG.filter(R => !(R.adminOnly && !X0(m))))
       , y = D.useRef(null)
       , _ = D.useRef(null)
       , S = D.useRef(null)
@@ -54780,7 +54780,7 @@ function ZY({children: n}) {
       , [i] = Aa()
       , a = i === "/portal/chat" || i === "/chat" || i === "/portal/call"
       , l = e
-      , c = Ex.filter(y => !(y.adminOnly && !X0(l)))
+      , c = (l && (l.isJrMember || l.category === "Jr. Team" || /^OCJ/i.test(String(l.memberId || ""))) ? Ex.filter(y => y.href === "/portal/profile") : Ex.filter(y => !(y.adminOnly && !X0(l))))
       , d = y => y === "/portal" ? i === "/portal" : i.startsWith(y);
     Ex.find(y => d(y.href)) || Ex[0];
     const [f,h] = D.useState("")
@@ -70454,6 +70454,7 @@ function Wte(n) {
 }
 function Xte() {
     const n = D.useRef(null)
+      , [jSel, setJSel] = D.useState(null)
       , {data: e} = er({
         queryKey: ["/api/page-content/jr-team"],
         queryFn: () => fi("/api/page-content/jr-team").catch( () => null)
@@ -70537,6 +70538,17 @@ function Xte() {
                     className: "member-grid",
                     children: t.map(r => v.jsxs("article", {
                         className: "member glass-panel",
+                        role: "button",
+                        tabIndex: 0,
+                        style: {
+                            cursor: "pointer"
+                        },
+                        onClick: () => setJSel(r),
+                        onKeyDown: s => {
+                            (s.key === "Enter" || s.key === " ") && (s.preventDefault(),
+                            setJSel(r))
+                        }
+                        ,
                         children: [v.jsxs("div", {
                             className: "member__photo",
                             children: [r.photoUrl ? v.jsx("img", {
@@ -70553,7 +70565,19 @@ function Xte() {
                             className: "member__role",
                             children: r.role || r.category
                         })]
-                    }, r.memberId))
+                    }, r.memberId || r.id))
+                })]
+            })
+        }), v.jsx(D$, {
+            open: !!jSel,
+            onOpenChange: s => !s && setJSel(null),
+            children: v.jsxs(lI, {
+                className: "memterm-dialog",
+                children: [v.jsxs(cI, {
+                    className: "sr-only",
+                    children: [jSel?.name, " — OPCODE profile"]
+                }), jSel && v.jsx(I$, {
+                    member: jSel
                 })]
             })
         })]
@@ -70561,12 +70585,14 @@ function Xte() {
 }
 const qte = new Qk;
 function Ja({section: n}) {
-    const {isAuthenticated: e, isLoading: t} = Ws()
-      , [,i] = Aa();
+    const {isAuthenticated: e, isLoading: t, user: uJr} = Ws()
+      , [,i] = Aa()
+      , isJrOnly = !!(uJr && (uJr.isJrMember || uJr.category === "Jr. Team" || /^OCJ/i.test(String(uJr.memberId || ""))));
     if (D.useEffect( () => {
-        !t && !e && i("/login")
+        !t && !e && i("/login"),
+        !t && e && isJrOnly && n !== "profile" && i("/portal/profile")
     }
-    , [e, t, i]),
+    , [e, t, i, isJrOnly, n]),
     t)
         return v.jsx("div", {
             style: {
