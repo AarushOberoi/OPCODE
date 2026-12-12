@@ -24104,7 +24104,7 @@ function WC() {
                         })]
                     })]
                 }), v.jsxs("nav", {
-                    className: "nav-overlay__nav",
+                    className: `nav-overlay__nav${d ? " nav-overlay__nav--portal" : ""}`,
                     "aria-label": "Mobile",
                     children: [(d ? g : lG).map( (R, P) => v.jsxs(R.href === "/alumni" ? "a" : Pi, {
                         href: R.href,
@@ -24128,12 +24128,7 @@ function WC() {
                     }, R.href)), d && v.jsxs(Pi, {
                         href: "/",
                         onClick: M,
-                        className: "nav-overlay__item",
-                        style: {
-                            marginTop: "1rem",
-                            borderTop: "1px dashed rgba(255,255,255,0.1)",
-                            paddingTop: "1rem"
-                        },
+                        className: "nav-overlay__item nav-overlay__item--exit",
                         children: [v.jsx("span", {
                             className: "nav-overlay__idx",
                             "aria-hidden": "true",
@@ -24191,164 +24186,7 @@ function WC() {
             })]
         })]
     }), document.body) : null;
-    return d ? v.jsxs(v.Fragment, {
-        children: [v.jsxs("header", {
-            id: "navbar",
-            style: {
-                position: "fixed",
-                top: 0,
-                left: 0,
-                right: 0,
-                zIndex: 1e3,
-                height: "50px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                background: "rgba(10, 14, 22, 0.95)",
-                borderBottom: "1px solid rgba(253, 92, 17, 0.15)",
-                backdropFilter: "blur(20px)",
-                WebkitBackdropFilter: "blur(20px)",
-                padding: "0 clamp(0.75rem, 2vw, 1.5rem)",
-                gap: "0.5rem"
-            },
-            children: [v.jsxs("div", {
-                style: {
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0",
-                    flexShrink: 0,
-                    minWidth: 0
-                },
-                children: [v.jsxs(Pi, {
-                    href: "/",
-                    style: {
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0",
-                        textDecoration: "none",
-                        cursor: "pointer",
-                        minWidth: 0
-                    },
-                    title: "Return to home",
-                    children: [v.jsx("img", {
-                        src: "/logo.svg",
-                        alt: "OPCODE Logo",
-                        style: {
-                            height: "26px",
-                            width: "auto",
-                            flexShrink: 0
-                        },
-                        title: "OPCODE",
-                        onError: R => {
-                            R.target.style.display = "none"
-                        }
-                    }), v.jsx("span", {
-                        style: {
-                            fontFamily: "var(--font-heading)",
-                            fontSize: "clamp(0.75rem, 2vw, 1rem)",
-                            letterSpacing: "0.12em",
-                            color: "#fff",
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis"
-                        },
-                        children: "OPCODE"
-                    })]
-                }), v.jsx("span", {
-                    style: {
-                        fontFamily: "var(--font-mono)",
-                        fontSize: "clamp(0.5rem, 1vw, 0.62rem)",
-                        color: "#FD5C11",
-                        opacity: .75,
-                        letterSpacing: "0.15em",
-                        whiteSpace: "nowrap",
-                        display: "none"
-                    },
-                    children: "// CORE_DECK v3.0"
-                })]
-            }), v.jsxs("div", {
-                className: "portal-system-stats",
-                style: {
-                    flex: 1,
-                    justifyContent: "center",
-                    minWidth: 0,
-                    display: "none"
-                },
-                children: [v.jsxs("span", {
-                    children: ["SECURE CONNECT: ", v.jsx("strong", {
-                        className: "portal-system-node",
-                        children: "[ONLINE]"
-                    })]
-                }), v.jsx("span", {
-                    style: {
-                        color: "rgba(255,255,255,0.2)"
-                    },
-                    children: "|"
-                }), v.jsxs("span", {
-                    children: ["SYSTEM TIME: ", v.jsx("strong", {
-                        style: {
-                            color: "#FD5C11"
-                        },
-                        children: f
-                    })]
-                })]
-            }), v.jsxs("div", {
-                style: {
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    flexShrink: 0
-                },
-                children: [v.jsxs("div", {
-                    className: "portal-top-user",
-                    style: {
-                        display: "none",
-                        alignItems: "center",
-                        gap: "6px"
-                    },
-                    children: [v.jsx("span", {
-                        className: "portal-top-status-dot",
-                        "aria-hidden": "true"
-                    }), v.jsx("span", {
-                        style: {
-                            fontFamily: "var(--font-mono)",
-                            fontSize: "0.68rem",
-                            color: "rgba(255,255,255,0.75)"
-                        },
-                        children: t?.name
-                    })]
-                }), v.jsxs("button", {
-                    ref: b,
-                    type: "button",
-                    className: `nav-trigger${r ? " nav-trigger--open" : ""}`,
-                    "aria-label": r ? "Close menu" : "Open menu",
-                    "aria-expanded": r,
-                    onClick: w,
-                    title: r ? "Close menu (ESC)" : "Open menu",
-                    children: [v.jsx("span", {
-                        className: "nav-trigger__glow",
-                        "aria-hidden": "true"
-                    }), v.jsx("span", {
-                        className: "nav-trigger__hex",
-                        "aria-hidden": "true"
-                    }), v.jsxs("span", {
-                        className: "nav-trigger__bars",
-                        "aria-hidden": "true",
-                        children: [v.jsx("span", {
-                            className: "nav-trigger__bar"
-                        }), v.jsx("span", {
-                            className: "nav-trigger__bar"
-                        }), v.jsx("span", {
-                            className: "nav-trigger__bar"
-                        })]
-                    }), v.jsx("span", {
-                        className: "nav-trigger__pulse",
-                        "aria-hidden": "true"
-                    })]
-                })]
-            })]
-        }), C]
-    }) : v.jsxs(v.Fragment, {
+    return v.jsxs(v.Fragment, {
         children: [v.jsx("nav", {
             className: `navbar${l ? " navbar--scrolled" : ""}${r ? " navbar--menu-open" : ""}`,
             id: "navbar",
@@ -54987,7 +54825,7 @@ function ZY({children: n}) {
     v.jsxs("div", {
         className: "portal-container",
         style: {
-            paddingTop: "50px"
+            paddingTop: "var(--nav-height)"
         },
         children: [v.jsx("div", {
             className: "portal-grid-overlay",
@@ -57260,12 +57098,20 @@ function lK() {
         onError: T => y(`⚠ ${T.message}`)
     })
       , S = oh({
-        mutationFn: T => fetch("/api/jr-members/" + T, {
-            method: "DELETE",
-            headers: {
-                Authorization: `Bearer ${e}`
-            }
-        }),
+        mutationFn: async T => {
+            const M = await fetch("/api/jr-members/" + encodeURIComponent(T), {
+                method: "DELETE",
+                headers: {
+                    Authorization: `Bearer ${e}`
+                }
+            });
+            if (!M.ok)
+                throw new Error("Failed to delete Jr Member");
+            return M.json().catch( () => ({
+                ok: !0
+            }))
+        }
+        ,
         onSuccess: () => {
             n.invalidateQueries({
                 queryKey: ["/api/jr-members"]
@@ -57297,7 +57143,7 @@ function lK() {
                     category: "Technocrats"
                 })
             }),
-            await fetch("/api/jr-members/" + T.memberId, {
+            await fetch("/api/jr-members/" + encodeURIComponent(T.memberId || T.id || T.name), {
                 method: "DELETE",
                 headers: {
                     Authorization: `Bearer ${e}`
@@ -57453,7 +57299,8 @@ function lK() {
                             fontSize: "0.8rem"
                         },
                         onClick: () => {
-                            confirm("Delete this Jr Member?") && S.mutate(T.memberId)
+                            const M = T.memberId || T.id || T.name;
+                            M && confirm("Delete this Jr Member?") && S.mutate(M)
                         }
                         ,
                         children: "DELETE"
