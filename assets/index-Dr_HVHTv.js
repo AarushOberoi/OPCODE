@@ -23889,8 +23889,11 @@ function aG(n, e) {
 function oG(n) {
     return !!n?.isSuperAdmin
 }
+function isMentorAccount(n) {
+    return !!(n && (/mentor/i.test(String(n.category || "")) || /mentor|teacher in charge/i.test(String(n.role || "")) || /^OCM/i.test(String(n.memberId || ""))))
+}
 function X0(n) {
-    return !!n?.isAdmin || !!n?.isSuperAdmin || !!n?.isModerator
+    return !isMentorAccount(n) && (!!n?.isAdmin || !!n?.isSuperAdmin || !!n?.isModerator)
 }
 const lG = [{
     href: "/",
@@ -55080,7 +55083,7 @@ function cg(n) {
 function tK() {
     const {user: n} = Ws()
       , e = QY(n?.category)
-      , t = JY.filter(ye => e >= ye.minRank)
+      , t = JY.filter(ye => e >= ye.minRank && !(isMentorAccount(n) && (ye.id === "core-team" || ye.id === "top-table")))
       , [i,r] = D.useState("all")
       , [a,l] = D.useState("")
       , c = D.useRef(null)
@@ -56213,7 +56216,7 @@ const nK = {
 function Mx({sectionKey: n, title: e, subtitle: t}) {
     const {user: i} = Ws()
       , r = localStorage.getItem("token")
-      , a = X0(i)
+      , a = X0(i) || (["xenium", "competitions", "annualDay"].includes(n) && isMentorAccount(i))
       , [l,c] = D.useState({
         notes: "",
         items: []
@@ -60718,7 +60721,7 @@ function SK() {
                 marginBottom: "1.5rem",
                 flexShrink: 0
             },
-            children: V2.map(q => {
+            children: V2.filter(q => !(isMentorAccount(e) && (q.id === "core-team" || q.id === "top-table"))).map(q => {
                 const ae = i === q.id
                   , Te = t < q.minRank;
                 return v.jsxs("button", {
