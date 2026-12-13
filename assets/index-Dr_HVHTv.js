@@ -59108,6 +59108,8 @@ function _K() {
         Se.preventDefault(),
         We("");
         try {
+            if (!String(ye || "").trim())
+                throw new Error("Please enter a member name.");
             const Ze = Mt || Math.random().toString(36).slice(-10)
               , Ke = await fetch("/api/members", {
                 method: "POST",
@@ -59384,6 +59386,7 @@ function _K() {
                     })]
                 })]
             })), rn("CREATE NEW MEMBER", v.jsxs("form", {
+                noValidate: !0,
                 onSubmit: kt,
                 className: "portal-form-group",
                 children: [v.jsxs("div", {
