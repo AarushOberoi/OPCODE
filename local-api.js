@@ -11,36 +11,36 @@
   const SESSION_KEY = "opcode_local_session";
   const PASSWORDS_KEY = "opcode_local_passwords";
   const DEFAULT_PASSWORD_KEY = "opcode_local_default_password";
-  const DEFAULT_PASSWORD = "opcode2026";
+  const DEFAULT_PASSWORD = "opcode 2026";
   const MEMBER_PASSWORDS = {
-    OC10001: "opcode2026",
-    OCA10001: "opcode2026",
-    OCA10002: "opcode2026",
-    OCA10003: "opcode2026",
-    OCA10004: "opcode2026",
-    OCA10005: "opcode2026",
-    OCA10006: "opcode2026",
-    OCA10007: "opcode2026",
-    OCA10008: "opcode2026",
-    OC10003: "opcode2026",
-    OC10004: "opcode2026",
-    OC10005: "opcode2026",
-    OC10009: "opcode2026",
-    OC100010: "opcode2026",
-    OC100011: "opcode2026",
-    OC100012: "opcode2026",
-    OC100013: "opcode2026",
-    OC100014: "opcode2026",
-    OC100015: "opcode2026",
-    OC100016: "opcode2026",
-    OC100017: "opcode2026",
-    OC100018: "opcode2026",
-    OC100019: "opcode2026",
-    OC100020: "opcode2026",
-    OC100021: "opcode2026",
-    OC100022: "opcode2026",
-    OC100023: "opcode2026",
-    OC100024: "opcode2026",
+    OC10001: "opcode 2026",
+    OCA10001: "opcode 2026",
+    OCA10002: "opcode 2026",
+    OCA10003: "opcode 2026",
+    OCA10004: "opcode 2026",
+    OCA10005: "opcode 2026",
+    OCA10006: "opcode 2026",
+    OCA10007: "opcode 2026",
+    OCA10008: "opcode 2026",
+    OC10003: "opcode 2026",
+    OC10004: "opcode 2026",
+    OC10005: "opcode 2026",
+    OC10009: "opcode 2026",
+    OC100010: "opcode 2026",
+    OC100011: "opcode 2026",
+    OC100012: "opcode 2026",
+    OC100013: "opcode 2026",
+    OC100014: "opcode 2026",
+    OC100015: "opcode 2026",
+    OC100016: "opcode 2026",
+    OC100017: "opcode 2026",
+    OC100018: "opcode 2026",
+    OC100019: "opcode 2026",
+    OC100020: "opcode 2026",
+    OC100021: "opcode 2026",
+    OC100022: "opcode 2026",
+    OC100023: "opcode 2026",
+    OC100024: "opcode 2026",
   };
   const nativeFetch = window.fetch.bind(window);
   const PHOTO_DB_NAME = "opcode_media_db";
@@ -392,7 +392,9 @@
     const key = String(memberId || "").toUpperCase();
     const customMap = readJsonStorage(PASSWORDS_KEY, {});
     const globalDefault = localStorage.getItem(DEFAULT_PASSWORD_KEY) || DEFAULT_PASSWORD;
-    const expected = customMap[key] ?? MEMBER_PASSWORDS[key] ?? globalDefault;
+    const expected = Object.prototype.hasOwnProperty.call(customMap, key)
+      ? customMap[key]
+      : (MEMBER_PASSWORDS[key] ?? globalDefault);
     return String(inputPassword || "") === expected;
   }
 
