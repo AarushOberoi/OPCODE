@@ -810,7 +810,12 @@
       return jsonResponse({
         total: members.length,
         active: members.filter((m) => !m.isAlumni).length,
-        alumni: members.filter((m) => m.isAlumni).length,
+        topTable: byCategory["Top Table"] || 0,
+        leadership: byCategory["Leadership"] || 0,
+        coreTeam: byCategory["Core Team"] || 0,
+        technocrats: byCategory["Technocrats"] || 0,
+        mentors: byCategory["Mentors"] || 0,
+        alumni: members.filter((m) => m.isAlumni || m.category === "Alumni").length,
         byCategory,
       });
     }
@@ -1007,52 +1012,150 @@
       }
     }
 
+    const loadPortalBoard = () => {
+      const raw = readJsonStorage(PORTAL_ITEMS_KEY, null);
+      const base = {
+        xenium: { notes: "", items: [] },
+        competitions: { notes: "", items: [] },
+        annualDay: { notes: "", items: [] },
+      };
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        return {
+          xenium: {
+            notes: typeof raw.xenium?.notes === "string" ? raw.xenium.notes : "",
+            items: Array.isArray(raw.xenium?.items) ? raw.xenium.items : [],
+          },
+          competitions: {
+            notes: typeof raw.competitions?.notes === "string" ? raw.competitions.notes : "",
+            items: Array.isArray(raw.competitions?.items) ? raw.competitions.items : [],
+          },
+          annualDay: {
+            notes: typeof raw.annualDay?.notes === "string" ? raw.annualDay.notes : "",
+            items: Array.isArray(raw.annualDay?.items) ? raw.annualDay.items : [],
+          },
+        };
+      }
+      return base;
+    };
+
     if (path === "/api/portal" && method === "GET") {
-      return jsonResponse(readJsonStorage(PORTAL_ITEMS_KEY, []));
+      return jsonResponse(loadPortalBoard());
     }
 
-    if (path.startsWith("/api/portal")) {
-      const items = readJsonStorage(PORTAL_ITEMS_KEY, []);
-      const subId = path.slice("/api/portal/".length);
-      if (method === "POST") {
-        const created = { id: Date.now(), ...body };
-        writeJsonStorage(PORTAL_ITEMS_KEY, [...items, created]);
+    if (path.startsWith("/api/portal/")) {
+      const sectionKey = decodeURIComponent(path.slice("/api/portal/".length));
+      const board = loadPortalBoard();
+      const canonicalKey =
+        sectionKey === "annual-day" ? "annualDay" : sectionKey;
+      const currentSection = board[canonicalKey] || { notes: "", items: [] };
+      if (method === "GET") {
+        return jsonResponse(currentSection);
+      }
+      if (method === "PATCH" || method === "PUT" || method === "POST") {
+        const members = await loadAllAccounts();
+        const actor = await requireSession(members);
+        const actorIsMentor =
+          actor &&
+          (isMentorEntry(actor) || /^OCM/i.test(String(actor.memberId || "")));
+        const canEditBoard =
+          actor &&
+          (actor.isAdmin ||
+            (actorIsMentor &&
+              ["xenium", "competitions", "annualDay"].includes(canonicalKey)));
+        if (!canEditBoard) {
+          return jsonResponse({ error: "Permission denied for this section." }, 403);
+        }
+        const nextSection = {
+          notes: body.notes !== undefined ? String(body.notes) : currentSection.notes,
+          items: Array.isArray(body.items) ? body.items : currentSection.items,
+        };
+        board[canonicalKey] = nextSection;
+        writeJsonStorage(PORTAL_ITEMS_KEY, board);
         showToast("✓ Saved");
-        return jsonResponse(created, 201);
+        return jsonResponse(nextSection);
       }
-      if (method === "PUT" || method === "PATCH") {
-        const updated = items.map((i) => (String(i.id) === subId ? { ...i, ...body } : i));
-        writeJsonStorage(PORTAL_ITEMS_KEY, updated);
-        showToast("✓ Saved");
-        return jsonResponse({ ok: true });
-      }
-      if (method === "DELETE") {
-        writeJsonStorage(PORTAL_ITEMS_KEY, items.filter((i) => String(i.id) !== subId));
-        showToast("✓ Removed");
-        return jsonResponse({ ok: true });
-      }
-      return jsonResponse(items.find((i) => String(i.id) === subId) || null);
     }
 
     if (path === "/api/comms/config") {
-      return jsonResponse({ channels: [] });
+      const members = await loadAllAccounts();
+      const actor = await requireSession(members);
+      const actorIsMentor =
+        actor &&
+        (isMentorEntry(actor) || /^OCM/i.test(String(actor.memberId || "")));
+      const channels = actorIsMentor
+        ? [{ id: "all", label: "SECTOR // ALL" }]
+        : [
+            { id: "all", label: "SECTOR // ALL" },
+            { id: "core-team", label: "SECTOR // CORE-TEAM" },
+            { id: "top-table", label: "SECTOR // TOP-TABLE" },
+          ];
+      return jsonResponse({
+        wsUrl: "",
+        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+        channels,
+      });
     }
 
     if (path.startsWith("/api/comms/")) {
       return jsonResponse([]);
     }
 
+    if (path === "/api/chat/upload" && method === "POST") {
+      const dataUrl = String(body.fileBase64 || body.dataUrl || "");
+      return jsonResponse({
+        ok: true,
+        url: dataUrl,
+        fileUrl: dataUrl,
+        fileName: String(body.fileName || "attachment"),
+      });
+    }
+
     if (path.startsWith("/api/chat/")) {
+      const members = await loadAllAccounts();
+      const actor = await requireSession(members);
+      const actorIsMentor =
+        actor &&
+        (isMentorEntry(actor) || /^OCM/i.test(String(actor.memberId || "")));
       const chats = readJsonStorage(CHAT_MESSAGES_KEY, []);
-      if (method === "GET") return jsonResponse(chats);
+      const subPath = path.slice("/api/chat/".length);
+      const parts = subPath.split("/").filter(Boolean);
+      const channel = parts[0] || "all";
+      if (actorIsMentor && (channel === "core-team" || channel === "top-table")) {
+        return jsonResponse({ error: "Mentors cannot access this comms channel." }, 403);
+      }
+      if (method === "GET") {
+        const visible = actorIsMentor
+          ? chats.filter((c) => c.channel !== "core-team" && c.channel !== "top-table")
+          : chats;
+        if (channel === "all" && parts.length === 1) {
+          return jsonResponse(visible);
+        }
+        return jsonResponse(visible.filter((c) => (c.channel || "all") === channel));
+      }
       if (method === "POST") {
-        const msg = { id: Date.now(), ...body, createdAt: new Date().toISOString() };
+        const text = String(body.content ?? body.text ?? body.message ?? "");
+        const msg = {
+          id: Date.now(),
+          channel,
+          senderId: (actor && actor.id) || 0,
+          senderMemberId: (actor && actor.memberId) || "",
+          senderName: (actor && actor.name) || "Member",
+          senderRole: (actor && actor.role) || "",
+          senderPhoto: (actor && actor.photoUrl) || "",
+          content: text,
+          text,
+          attachmentUrl: body.attachmentUrl || body.fileUrl || "",
+          readBy: actor ? `,${actor.id},` : ",",
+          createdAt: new Date().toISOString(),
+          ...body,
+        };
         writeJsonStorage(CHAT_MESSAGES_KEY, [...chats, msg]);
         return jsonResponse(msg, 201);
       }
       if (method === "DELETE") {
-        const id = path.split("/").pop();
-        writeJsonStorage(CHAT_MESSAGES_KEY, chats.filter((c) => String(c.id) !== id));
+        const msgId = parts[parts.length - 1];
+        writeJsonStorage(CHAT_MESSAGES_KEY, chats.filter((c) => String(c.id) !== String(msgId)));
+        showToast("✓ Message deleted");
         return jsonResponse({ ok: true });
       }
     }
