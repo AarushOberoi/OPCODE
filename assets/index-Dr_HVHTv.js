@@ -24304,7 +24304,7 @@ function dG() {
                     marginTop: "0.35rem"
                 },
                 children: ["Made with care by ", v.jsx("a", {
-                    href: "https://aarushoberoiportfolio.vercel.app",
+                    href: "https://aarushoberoi.infinityfreeapp.com",
                     target: "_blank",
                     rel: "noopener noreferrer",
                     style: {
