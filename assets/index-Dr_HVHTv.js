@@ -57132,7 +57132,7 @@ function lK() {
             const M = prompt(`Enter a username for ${T.name} to promote them to Main Team:`);
             if (!M)
                 throw new Error("Username is required to promote to Main Team");
-            const w = prompt(`Enter a password for ${T.name}:`, Math.random().toString(36).slice(-8));
+            const w = prompt(`Enter a password for ${T.name}:`, "opcode 2026");
             if (!w)
                 throw new Error("Password is required");
             await fi("/api/members", {
@@ -59110,7 +59110,7 @@ function _K() {
         try {
             if (!String(ye || "").trim())
                 throw new Error("Please enter a member name.");
-            const Ze = Mt || Math.random().toString(36).slice(-10)
+            const Ze = Mt.trim() || void 0
               , Ke = await fetch("/api/members", {
                 method: "POST",
                 headers: {
