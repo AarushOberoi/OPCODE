@@ -258,7 +258,15 @@
   }
 
   function saveMembersList(members) {
-    writeJsonStorage(MEMBERS_KEY, members.map(stripPhotoForStorage));
+    const cleaned = JSON.stringify(members.map(stripPhotoForStorage));
+    try {
+      localStorage.setItem(MEMBERS_KEY, cleaned);
+    } catch {
+      try {
+        localStorage.removeItem("opcode_team_cache");
+        localStorage.setItem(MEMBERS_KEY, cleaned);
+      } catch {}
+    }
   }
 
   function isMentorEntry(entry) {
@@ -275,6 +283,7 @@
       : isAlumni
         ? /^OCA1000(\d+)$/i
         : /^OC1000(\d+)$/i;
+    const used = new Set(members.map((m) => String(m.memberId || "").toUpperCase()));
     let maxNum = 0;
     for (const m of members) {
       const match = String(m.memberId || "").match(pattern);
@@ -283,7 +292,11 @@
         if (num > maxNum) maxNum = num;
       }
     }
-    return `${prefix}${maxNum + 1}`;
+    let next = maxNum + 1;
+    while (used.has(`${prefix}${next}`.toUpperCase())) {
+      next += 1;
+    }
+    return `${prefix}${next}`;
   }
 
   function isJrMemberRecord(m) {
@@ -424,9 +437,14 @@
       const isAlumniMember = Boolean(body.isAlumni || body.category === "Alumni");
       const isMentorMember = !isAlumniMember && isMentorEntry(body);
       const memberId =
-        body.memberId && /^OC[AM]?1000\d+$/i.test(String(body.memberId).trim())
+        body.memberId && /^OC[AMJ]?1000\d+$/i.test(String(body.memberId).trim())
           ? String(body.memberId).trim().toUpperCase()
           : nextMemberId(members, isAlumniMember, isMentorMember);
+      const deletedList = readJsonStorage(DELETED_IDS_KEY, []).filter(
+        (v) => String(v).toUpperCase() !== memberId.toUpperCase()
+      );
+      writeJsonStorage(DELETED_IDS_KEY, deletedList);
+      const loginUsername = String(body.username || "").trim();
       const rawCreated = {
         id: members.reduce((acc, m) => Math.max(acc, Number(m.id) || 0), 0) + 1,
         memberId,
@@ -440,13 +458,27 @@
         email: body.email || "",
         instagramId: body.instagramId || "",
         discordId: body.discordId || "",
+        ...(loginUsername ? { loginUsername } : {}),
       };
       if (rawCreated.photoUrl && rawCreated.photoUrl.startsWith("data:")) {
         await savePhotoIdb(memberId, rawCreated.photoUrl);
       }
+      if (loginUsername) {
+        const overridesMap = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
+        overridesMap[memberId.toUpperCase()] = {
+          ...(overridesMap[memberId.toUpperCase()] || {}),
+          loginUsername,
+        };
+        writeJsonStorage(PROFILE_OVERRIDES_KEY, overridesMap);
+      }
+      if (body.password && String(body.password).trim()) {
+        const customPasswords = readJsonStorage(PASSWORDS_KEY, {});
+        customPasswords[memberId.toUpperCase()] = String(body.password).trim();
+        writeJsonStorage(PASSWORDS_KEY, customPasswords);
+      }
       const created = applyAccessPolicy(rawCreated);
       saveMembersList([...members, created]);
-      showToast("✓ Member added");
+      showToast(`✓ Member ${memberId} added`);
       return jsonResponse(created, 201);
     }
 
