@@ -286,13 +286,6 @@
     return `${prefix}${maxNum + 1}`;
   }
 
-  function isMentorSession(session, member) {
-    const id = String((session && session.memberId) || (member && member.memberId) || "");
-    const cat = String((member && member.category) || "");
-    const role = String((member && member.role) || "");
-    return /^OCM/i.test(id) || /mentor/i.test(cat) || /mentor|teacher in charge/i.test(role);
-  }
-
   function isJrMemberRecord(m) {
     return Boolean(
       m &&
