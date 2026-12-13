@@ -47,6 +47,181 @@
   const PHOTO_STORE_NAME = "photos";
 
   const REVOKED_ADMINS_KEY = "opcode_local_revoked_admins";
+  const STATE_REV_KEY = "opcode_local_state_revision";
+  const DIR_HANDLE_IDB_KEY = "__opcode_project_dir_handle__";
+  const SYNCED_KEYS = new Set([
+    JR_MEMBERS_KEY,
+    PAGE_CONTENT_KEY,
+    PORTAL_ITEMS_KEY,
+    PROFILE_OVERRIDES_KEY,
+    PASSWORDS_KEY,
+    REVOKED_ADMINS_KEY,
+    DELETED_IDS_KEY,
+    CHAT_MESSAGES_KEY,
+    DEFAULT_PASSWORD_KEY,
+  ]);
+  let syncTimer = null;
+  let hydrationPromise = null;
+
+  function buildSiteStatePayload() {
+    const nextRev = (Number(localStorage.getItem(STATE_REV_KEY)) || 1) + 1;
+    localStorage.setItem(STATE_REV_KEY, String(nextRev));
+    return {
+      updatedAt: new Date().toISOString(),
+      revision: nextRev,
+      defaultPassword: localStorage.getItem(DEFAULT_PASSWORD_KEY) || DEFAULT_PASSWORD,
+      jrMembers: readJsonStorage(JR_MEMBERS_KEY, []),
+      pageContent: readJsonStorage(PAGE_CONTENT_KEY, []),
+      portalBoards: readJsonStorage(PORTAL_ITEMS_KEY, {
+        xenium: { notes: "", items: [] },
+        competitions: { notes: "", items: [] },
+        annualDay: { notes: "", items: [] },
+      }),
+      profileOverrides: readJsonStorage(PROFILE_OVERRIDES_KEY, {}),
+      passwords: readJsonStorage(PASSWORDS_KEY, {}),
+      revokedAdmins: readJsonStorage(REVOKED_ADMINS_KEY, []),
+      deletedIds: readJsonStorage(DELETED_IDS_KEY, []),
+      chatMessages: readJsonStorage(CHAT_MESSAGES_KEY, []),
+    };
+  }
+
+  async function saveDirHandle(handle) {
+    const db = await openPhotoDb();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(PHOTO_STORE_NAME, "readwrite");
+        tx.objectStore(PHOTO_STORE_NAME).put(handle, DIR_HANDLE_IDB_KEY);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  async function loadDirHandle() {
+    const db = await openPhotoDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(PHOTO_STORE_NAME, "readonly");
+        const req = tx.objectStore(PHOTO_STORE_NAME).get(DIR_HANDLE_IDB_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  async function writeFileInHandle(dirHandle, filename, content) {
+    const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(content);
+    await writable.close();
+  }
+
+  async function flushCodeFilesToDisk(notify = false) {
+    try {
+      const membersRaw = readJsonStorage(MEMBERS_KEY, null);
+      const membersData = Array.isArray(membersRaw)
+        ? membersRaw.map(stripPhotoForStorage)
+        : null;
+      const stateData = buildSiteStatePayload();
+      const dirHandle = await loadDirHandle();
+      if (dirHandle && typeof dirHandle.queryPermission === "function") {
+        let perm = await dirHandle.queryPermission({ mode: "readwrite" });
+        if (perm !== "granted" && notify && typeof dirHandle.requestPermission === "function") {
+          perm = await dirHandle.requestPermission({ mode: "readwrite" });
+        }
+        if (perm === "granted") {
+          if (membersData) {
+            await writeFileInHandle(
+              dirHandle,
+              "members.json",
+              JSON.stringify(membersData, null, 2) + "\n"
+            );
+          }
+          await writeFileInHandle(
+            dirHandle,
+            "site-state.json",
+            JSON.stringify(stateData, null, 2) + "\n"
+          );
+          if (notify) showToast("✓ Code files updated on disk");
+          return true;
+        }
+      }
+    } catch {}
+    return false;
+  }
+
+  function scheduleCodeFileSync() {
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      flushCodeFilesToDisk(false);
+    }, 150);
+  }
+
+  function hydrateFromSiteStateFile() {
+    if (hydrationPromise) return hydrationPromise;
+    hydrationPromise = (async () => {
+      try {
+        const res = await nativeFetch("/site-state.json", { cache: "no-store" });
+        if (!res.ok) return;
+        const disk = await res.json();
+        if (!disk || typeof disk !== "object") return;
+        const localRev = Number(localStorage.getItem(STATE_REV_KEY)) || 0;
+        const diskRev = Number(disk.revision) || 0;
+        if (diskRev > localRev) {
+          if (typeof disk.defaultPassword === "string" && disk.defaultPassword) {
+            localStorage.setItem(DEFAULT_PASSWORD_KEY, disk.defaultPassword);
+          }
+          if (Array.isArray(disk.jrMembers)) {
+            localStorage.setItem(JR_MEMBERS_KEY, JSON.stringify(disk.jrMembers));
+          }
+          if (Array.isArray(disk.pageContent)) {
+            localStorage.setItem(PAGE_CONTENT_KEY, JSON.stringify(disk.pageContent));
+          }
+          if (disk.portalBoards && typeof disk.portalBoards === "object") {
+            localStorage.setItem(PORTAL_ITEMS_KEY, JSON.stringify(disk.portalBoards));
+          }
+          if (disk.profileOverrides && typeof disk.profileOverrides === "object") {
+            localStorage.setItem(PROFILE_OVERRIDES_KEY, JSON.stringify(disk.profileOverrides));
+          }
+          if (disk.passwords && typeof disk.passwords === "object") {
+            localStorage.setItem(PASSWORDS_KEY, JSON.stringify(disk.passwords));
+          }
+          if (Array.isArray(disk.revokedAdmins)) {
+            localStorage.setItem(REVOKED_ADMINS_KEY, JSON.stringify(disk.revokedAdmins));
+          }
+          if (Array.isArray(disk.deletedIds)) {
+            localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(disk.deletedIds));
+          }
+          if (Array.isArray(disk.chatMessages)) {
+            localStorage.setItem(CHAT_MESSAGES_KEY, JSON.stringify(disk.chatMessages));
+          }
+          localStorage.setItem(STATE_REV_KEY, String(diskRev));
+        }
+      } catch {}
+    })();
+    return hydrationPromise;
+  }
+
+  function downloadJsonFile(filename, data) {
+    const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
 
   function isAarushMember(member) {
     if (!member) return false;
@@ -96,6 +271,7 @@
   function writeJsonStorage(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
+      if (SYNCED_KEYS.has(key)) scheduleCodeFileSync();
     } catch {}
   }
 
@@ -229,6 +405,7 @@
   }
 
   async function loadMembers() {
+    await hydrateFromSiteStateFile();
     const storedVersion = localStorage.getItem(ROSTER_VERSION_KEY);
     if (storedVersion !== ROSTER_VERSION) {
       localStorage.removeItem(MEMBERS_KEY);
@@ -267,6 +444,7 @@
         localStorage.setItem(MEMBERS_KEY, cleaned);
       } catch {}
     }
+    scheduleCodeFileSync();
   }
 
   function isMentorEntry(entry) {
@@ -1555,10 +1733,108 @@
   }
 
   if (typeof window !== "undefined") {
-    const obs = new MutationObserver(() => { mountUsernameEditor(); mountMemberIdEditor(); });
+    const obs = new MutationObserver(() => { mountUsernameEditor(); mountMemberIdEditor(); mountCodeSyncBar(); });
+    async function mountCodeSyncBar() {
+      try {
+        const session = readJsonStorage(SESSION_KEY, null);
+        const p = window.location.pathname.toLowerCase();
+        if (!session || !(p.startsWith("/portal") || p.startsWith("/admin"))) {
+          const old = document.getElementById("opcode-code-sync-bar");
+          if (old) old.remove();
+          return;
+        }
+        const anchor =
+          document.getElementById("opcode-id-manager") ||
+          document.getElementById("opcode-username-card") ||
+          document.querySelector(".portal-section") ||
+          document.querySelector("form");
+        if (!anchor || document.getElementById("opcode-code-sync-bar")) return;
+
+        const existingHandle = await loadDirHandle();
+        const box = document.createElement("div");
+        box.id = "opcode-code-sync-bar";
+        Object.assign(box.style, {
+          marginTop: "14px",
+          padding: "14px 16px",
+          border: "1px solid rgba(253, 92, 17, 0.35)",
+          background: "rgba(0, 0, 0, 0.88)",
+          display: "flex",
+          flexDirection: "column",
+          gap: "10px",
+        });
+
+        const label = document.createElement("div");
+        label.textContent = existingHandle
+          ? "AUTO-SYNC TO CODE: LINKED (members.json & site-state.json update on every save)"
+          : "AUTO-SYNC TO CODE: LINK YOUR OPCODE 2 FOLDER ONCE SO EVERY SAVE UPDATES THE FILES";
+        Object.assign(label.style, {
+          fontFamily: "'Share Tech Mono', monospace",
+          fontSize: "11px",
+          letterSpacing: "0.08em",
+          color: "#fd5c11",
+        });
+
+        const row = document.createElement("div");
+        Object.assign(row.style, { display: "flex", gap: "10px", flexWrap: "wrap" });
+
+        const linkBtn = document.createElement("button");
+        linkBtn.type = "button";
+        linkBtn.textContent = existingHandle ? "SYNC CODE FILES NOW" : "LINK OPCODE 2 FOLDER";
+        linkBtn.className = "portal-btn";
+        Object.assign(linkBtn.style, {
+          padding: "9px 14px",
+          fontSize: "11px",
+          cursor: "pointer",
+        });
+        linkBtn.addEventListener("click", async () => {
+          if (typeof window.showDirectoryPicker === "function") {
+            try {
+              let handle = await loadDirHandle();
+              if (!handle) {
+                handle = await window.showDirectoryPicker({ mode: "readwrite" });
+                await saveDirHandle(handle);
+              }
+              const ok = await flushCodeFilesToDisk(true);
+              if (ok) {
+                label.textContent =
+                  "AUTO-SYNC TO CODE: LINKED (members.json & site-state.json update on every save)";
+                linkBtn.textContent = "SYNC CODE FILES NOW";
+              }
+            } catch {}
+          } else {
+            showToast("Use Download Files in this browser");
+          }
+        });
+
+        const dlBtn = document.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.textContent = "DOWNLOAD UPDATED JSON";
+        dlBtn.className = "portal-btn portal-btn--ghost";
+        Object.assign(dlBtn.style, {
+          padding: "9px 14px",
+          fontSize: "11px",
+          cursor: "pointer",
+        });
+        dlBtn.addEventListener("click", async () => {
+          const members = await loadMembers();
+          downloadJsonFile("members.json", members.map(stripPhotoForStorage));
+          downloadJsonFile("site-state.json", buildSiteStatePayload());
+          showToast("✓ Downloaded members.json & site-state.json");
+        });
+
+        row.appendChild(linkBtn);
+        row.appendChild(dlBtn);
+        box.appendChild(label);
+        box.appendChild(row);
+        anchor.parentNode.insertBefore(box, anchor.nextSibling);
+      } catch {}
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
+      hydrateFromSiteStateFile();
       mountUsernameEditor();
       mountMemberIdEditor();
+      mountCodeSyncBar();
       obs.observe(document.body, { childList: true, subtree: true });
     });
   }
