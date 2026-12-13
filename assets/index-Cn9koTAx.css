@@ -10188,18 +10188,32 @@ nav.site-nav {
     height: 100% !important;
     max-height: 100% !important;
     min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
 }
 
-.portal-window-body {
+.portal-window-body:not(.portal-window-body--embedded) {
+    display: block !important;
     flex: 1 1 0 !important;
     min-height: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
-    padding-bottom: 6.5rem !important;
-    scroll-padding-bottom: 6rem !important;
+    padding: 1.5rem 2rem 8rem !important;
+    scroll-padding-bottom: 7rem !important;
 }
 
-.portal-window-body .portal-glass-card {
+.portal-window-body:not(.portal-window-body--embedded) > *,
+.portal-window-body:not(.portal-window-body--embedded) section,
+.portal-window-body:not(.portal-window-body--embedded) .portal-glass-card {
+    flex-shrink: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
+}
+
+.portal-window-body .portal-user-list {
+    max-height: none !important;
     overflow: visible !important;
 }
 
