@@ -23903,7 +23903,7 @@ const lG = [{
     label: "Alumni"
 }, {
     href: "/jr-team",
-    label: "Jr Team"
+    label: "JR. TEAM"
 }, {
     href: "/gallery",
     label: "Gallery"
@@ -57181,7 +57181,7 @@ function lK() {
                 borderBottom: "1px solid rgba(255,255,255,0.06)",
                 paddingBottom: "1rem"
             },
-            children: "JR TEAM MANAGEMENT"
+            children: "JR. TEAM MANAGEMENT"
         }), v.jsxs("form", {
             onSubmit: T => {
                 T.preventDefault(),
@@ -58704,7 +58704,7 @@ function yK() {
                             children: "Team"
                         }), v.jsx("option", {
                             value: "jr-team",
-                            children: "Jr Team"
+                            children: "JR. TEAM"
                         }), v.jsx("option", {
                             value: "gallery",
                             children: "Gallery"
