@@ -13,11 +13,11 @@
   const DEFAULT_PASSWORD_KEY = "opcode_local_default_password";
   const DEFAULT_PASSWORD = "opcode 2026";
   const MEMBER_PASSWORDS = {
-    OC10001: "opcode 2026",
     OC10002: "opcode 2026",
     OC10003: "opcode 2026",
     OC10004: "opcode 2026",
     OC10005: "opcode 2026",
+    OC10001: "opcode 2026",
     OC10006: "opcode 2026",
     OC10007: "opcode 2026",
     OC10008: "opcode 2026",
@@ -47,13 +47,33 @@
     OCA100011: "opcode 2026",
     OCA100012: "opcode 2026",
     OCA100013: "opcode 2026",
-    OCA100014: "opcode 2026",
     OCM10001: "opcode 2026",
     OCM10002: "opcode 2026",
     OCM10003: "opcode 2026",
     OCM10004: "opcode 2026",
     OCM10005: "opcode 2026",
     OCM10006: "opcode 2026",
+    OC100022: "opcode 2026",
+    OCJ10001: "opcode 2026",
+    OCJ10002: "opcode 2026",
+    OCJ10003: "opcode 2026",
+    OCJ10004: "opcode 2026",
+    OCJ10005: "opcode 2026",
+    OCJ10006: "opcode 2026",
+    OCJ10007: "opcode 2026",
+    OCJ10008: "opcode 2026",
+    OCJ10009: "opcode 2026",
+    OCJ100010: "opcode 2026",
+    OCJ100011: "opcode 2026",
+    OCJ100012: "opcode 2026",
+    OCJ100013: "opcode 2026",
+    OCJ100014: "opcode 2026",
+    OCJ100015: "opcode 2026",
+    OCJ100016: "opcode 2026",
+    OCJ100017: "opcode 2026",
+    OCJ100018: "opcode 2026",
+    OCJ100019: "opcode 2026",
+    OCJ100020: "opcode 2026",
   };
   const nativeFetch = window.fetch.bind(window);
   const PHOTO_DB_NAME = "opcode_media_db";
@@ -175,6 +195,14 @@
 
   async function flushCodeFilesToDisk(notify = false) {
     try {
+      const activeSession = readJsonStorage(SESSION_KEY, null);
+      if (!activeSession || !activeSession.memberId) return false;
+      const sessionId = String(activeSession.memberId).trim().toUpperCase();
+      if (sessionId !== "OC10001") {
+        const cached = readJsonStorage(MEMBERS_KEY, []);
+        const matched = Array.isArray(cached) ? findMember(cached, sessionId) : null;
+        if (!matched || !isAarushMember(matched)) return false;
+      }
       let membersRaw = readJsonStorage(MEMBERS_KEY, null);
       if (!Array.isArray(membersRaw) || membersRaw.length === 0) {
         const res = await nativeFetch("/members.json", { cache: "no-store" }).catch(() => null);
@@ -1953,7 +1981,7 @@
       });
 
       const title = document.createElement("label");
-      title.textContent = "ADMIN — CHANGE ANY MEMBER ID (AARUSH OBEROI ONLY)";
+      title.textContent = "ADMIN — CHANGE ANY MEMBER ID";
       Object.assign(title.style, {
         fontFamily: "'Share Tech Mono', monospace",
         fontSize: "11px",
@@ -2061,6 +2089,13 @@
         const session = readJsonStorage(SESSION_KEY, null);
         const p = window.location.pathname.toLowerCase();
         if (!session || !(p.startsWith("/portal") || p.startsWith("/admin"))) {
+          const old = document.getElementById("opcode-code-sync-bar");
+          if (old) old.remove();
+          return;
+        }
+        const members = await loadMembers();
+        const actor = findMember(members, session.memberId);
+        if (!actor || !isAarushMember(actor)) {
           const old = document.getElementById("opcode-code-sync-bar");
           if (old) old.remove();
           return;
