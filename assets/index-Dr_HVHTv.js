@@ -23967,7 +23967,7 @@ function WC() {
     }
     , [d]);
     const m = t
-      , g = (m && (m.isJrMember || m.category === "Jr. Team" || /^OCJ/i.test(String(m.memberId || ""))) ? cG.filter(R => R.href === "/portal/profile") : cG.filter(R => !(R.adminOnly && !X0(m))))
+      , g = (m && (m.isJrMember || m.category === "Jr. Team" || /^OCJ/i.test(String(m.memberId || ""))) ? cG.filter(R => R.href === "/portal/profile") : canAccessAlumniChannel(m) ? cG.filter(R => ["/portal", "/portal/chat", "/portal/call", "/portal/profile"].includes(R.href)) : cG.filter(R => !(R.adminOnly && !X0(m))))
       , y = D.useRef(null)
       , _ = D.useRef(null)
       , S = D.useRef(null)
@@ -54783,7 +54783,7 @@ function ZY({children: n}) {
       , [i] = Aa()
       , a = i === "/portal/chat" || i === "/chat" || i === "/portal/call"
       , l = e
-      , c = (l && (l.isJrMember || l.category === "Jr. Team" || /^OCJ/i.test(String(l.memberId || ""))) ? Ex.filter(y => y.href === "/portal/profile") : Ex.filter(y => !(y.adminOnly && !X0(l))))
+      , c = (l && (l.isJrMember || l.category === "Jr. Team" || /^OCJ/i.test(String(l.memberId || ""))) ? Ex.filter(y => y.href === "/portal/profile") : canAccessAlumniChannel(l) ? Ex.filter(y => ["/portal", "/portal/chat", "/portal/call", "/portal/profile"].includes(y.href)) : Ex.filter(y => !(y.adminOnly && !X0(l))))
       , d = y => y === "/portal" ? i === "/portal" : i.startsWith(y);
     Ex.find(y => d(y.href)) || Ex[0];
     const [f,h] = D.useState("")
@@ -54907,7 +54907,23 @@ function k2() {
             children: l
         })]
     }, a)
-      , r = [{
+      , _isAlumOv = canAccessAlumniChannel(n)
+      , r = _isAlumOv ? [{
+        href: "/portal/chat",
+        label: "COMM-LINK",
+        sub: "Secure Comms Room",
+        icon: "◎"
+    }, {
+        href: "/portal/call",
+        label: "COMMS CALL",
+        sub: "Voice & Video Comms",
+        icon: "◬"
+    }, {
+        href: "/portal/profile",
+        label: "PROFILE",
+        sub: "Account Settings",
+        icon: "◯"
+    }] : [{
         href: "/portal/chat",
         label: "COMM-LINK",
         sub: "Secure Comms Room",
@@ -55028,6 +55044,8 @@ function k2() {
 function QY(n) {
     return n === "Top Table" ? 3 : n === "Core Team" ? 2 : 1
 }
+function canAccessLeadershipChannel(u) {if (!u || u.isAlumni) return !1;const c = String(u.category || "").trim().toLowerCase();return c === "top table" || c === "leadership";}
+function canAccessAlumniChannel(u) {if (!u) return !1;const c = String(u.category || "").trim().toLowerCase();return Boolean(u.isAlumni) || c === "alumni";}
 const JY = [{
     id: "all",
     label: "#ALL",
@@ -55037,9 +55055,17 @@ const JY = [{
     label: "#CORE-TEAM",
     minRank: 2
 }, {
+    id: "leadership",
+    label: "#LEADERSHIP",
+    minRank: 1
+}, {
     id: "top-table",
     label: "#TOP-TABLE",
     minRank: 3
+}, {
+    id: "alumni",
+    label: "#ALUMNI",
+    minRank: 1
 }];
 function eK(n) {
     return new Date(n).toLocaleTimeString("en-IN", {
@@ -55083,7 +55109,7 @@ function cg(n) {
 function tK() {
     const {user: n} = Ws()
       , e = QY(n?.category)
-      , t = JY.filter(ye => e >= ye.minRank && !(isMentorAccount(n) && (ye.id === "core-team" || ye.id === "top-table")))
+      , t = JY.filter(ye => (ye.id === "leadership" ? canAccessLeadershipChannel(n) : ye.id === "alumni" ? canAccessAlumniChannel(n) : e >= ye.minRank) && !(isMentorAccount(n) && (ye.id === "core-team" || ye.id === "top-table" || ye.id === "leadership" || ye.id === "alumni")))
       , [i,r] = D.useState("all")
       , [a,l] = D.useState("")
       , c = D.useRef(null)
@@ -60036,9 +60062,17 @@ const V2 = [{
     label: "SECTOR // CORE-TEAM",
     minRank: 2
 }, {
+    id: "leadership",
+    label: "SECTOR // LEADERSHIP",
+    minRank: 1
+}, {
     id: "top-table",
     label: "SECTOR // TOP-TABLE",
     minRank: 3
+}, {
+    id: "alumni",
+    label: "SECTOR // ALUMNI",
+    minRank: 1
 }];
 function SK() {
     const {user: n} = Ws()
@@ -60760,7 +60794,7 @@ function SK() {
                 marginBottom: "1.5rem",
                 flexShrink: 0
             },
-            children: V2.filter(q => !(isMentorAccount(e) && (q.id === "core-team" || q.id === "top-table"))).map(q => {
+            children: V2.filter(q => (q.id === "leadership" ? canAccessLeadershipChannel(e) : q.id === "alumni" ? canAccessAlumniChannel(e) : !0) && !(isMentorAccount(e) && (q.id === "core-team" || q.id === "top-table" || q.id === "leadership" || q.id === "alumni"))).map(q => {
                 const ae = i === q.id
                   , Te = t < q.minRank;
                 return v.jsxs("button", {
@@ -63775,22 +63809,19 @@ function j$() {
                                     }), t.desc && v.jsx("p", {
                                         style: {
                                             margin: "0.2rem 0 0",
-                                            fontSize: "0.78rem",
+                                            fontSize: "0.8rem",
                                             opacity: .8
                                         },
                                         children: t.desc
                                     })]
                                 }), isAdminUser && isCustom && v.jsx("button", {
                                     type: "button",
-                                    onClick: ev => handleDeletePhoto(ev, t.id),
+                                    className: "portal-btn portal-btn--ghost",
                                     style: {
-                                        background: "#000",
-                                        color: "#fd5c11",
-                                        border: "1px solid #fd5c11",
-                                        padding: "0.25rem 0.5rem",
-                                        fontSize: "0.7rem",
-                                        cursor: "pointer"
+                                        padding: "0.3rem 0.55rem",
+                                        fontSize: "0.68rem"
                                     },
+                                    onClick: ev => handleDeletePhoto(ev, t.id),
                                     children: "DELETE"
                                 })]
                             })]
@@ -63806,12 +63837,12 @@ function j$() {
                 position: "fixed",
                 inset: 0,
                 zIndex: 9999,
-                background: "rgba(0, 0, 0, 0.94)",
+                background: "rgba(0,0,0,0.92)",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: "2rem",
+                padding: "1.5rem",
                 gap: "1rem"
             },
             children: [v.jsx("img", {
@@ -63819,41 +63850,36 @@ function j$() {
                 alt: visible[activeIdx].title || "OPCODE Gallery",
                 onClick: ev => ev.stopPropagation(),
                 style: {
-                    maxWidth: "92vw",
+                    maxWidth: "min(92vw, 1200px)",
                     maxHeight: "76vh",
                     objectFit: "contain",
-                    border: "1px solid rgba(255,255,255,0.18)"
+                    border: "1px solid rgba(255,255,255,0.16)"
                 }
             }), v.jsxs("div", {
                 onClick: ev => ev.stopPropagation(),
                 style: {
                     display: "flex",
+                    gap: "0.75rem",
                     alignItems: "center",
-                    gap: "1rem",
-                    color: "#fff"
+                    flexWrap: "wrap",
+                    justifyContent: "center"
                 },
-                children: [visible.length > 1 && v.jsx("button", {
+                children: [v.jsx("button", {
                     type: "button",
                     className: "portal-btn portal-btn--ghost",
-                    onClick: () => setActiveIdx((activeIdx - 1 + visible.length) % visible.length),
+                    onClick: () => setActiveIdx(p => (p - 1 + visible.length) % visible.length),
                     children: "PREV"
-                }), v.jsxs("div", {
+                }), v.jsx("span", {
+                    className: "mono",
                     style: {
-                        textAlign: "center"
+                        color: "#fff",
+                        fontSize: "0.85rem"
                     },
-                    children: [v.jsx("strong", {
-                        children: visible[activeIdx].title
-                    }), visible[activeIdx].desc && v.jsx("div", {
-                        style: {
-                            fontSize: "0.85rem",
-                            opacity: .75
-                        },
-                        children: visible[activeIdx].desc
-                    })]
-                }), visible.length > 1 && v.jsx("button", {
+                    children: visible[activeIdx].title
+                }), v.jsx("button", {
                     type: "button",
                     className: "portal-btn portal-btn--ghost",
-                    onClick: () => setActiveIdx((activeIdx + 1) % visible.length),
+                    onClick: () => setActiveIdx(p => (p + 1) % visible.length),
                     children: "NEXT"
                 }), v.jsx("button", {
                     type: "button",
@@ -70803,12 +70829,14 @@ const qte = new Qk;
 function Ja({section: n}) {
     const {isAuthenticated: e, isLoading: t, user: uJr} = Ws()
       , [,i] = Aa()
-      , isJrOnly = !!(uJr && (uJr.isJrMember || uJr.category === "Jr. Team" || /^OCJ/i.test(String(uJr.memberId || ""))));
+      , isJrOnly = !!(uJr && (uJr.isJrMember || uJr.category === "Jr. Team" || /^OCJ/i.test(String(uJr.memberId || ""))))
+      , isAlumOnly = canAccessAlumniChannel(uJr);
     if (D.useEffect( () => {
         !t && !e && i("/login"),
-        !t && e && isJrOnly && n !== "profile" && i("/portal/profile")
+        !t && e && isJrOnly && n !== "profile" && i("/portal/profile"),
+        !t && e && isAlumOnly && ["xenium", "competitions", "annual-day", "admin"].includes(n) && i("/portal")
     }
-    , [e, t, i, isJrOnly, n]),
+    , [e, t, i, isJrOnly, isAlumOnly, n]),
     t)
         return v.jsx("div", {
             style: {
