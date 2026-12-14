@@ -1,0 +1,27 @@
+{
+  "updatedAt": "2026-12-13T22:08:14+05:30",
+  "revision": 1,
+  "defaultPassword": "opcode 2026",
+  "jrMembers": [],
+  "pageContent": [],
+  "portalBoards": {
+    "xenium": {
+      "notes": "",
+      "items": []
+    },
+    "competitions": {
+      "notes": "",
+      "items": []
+    },
+    "annualDay": {
+      "notes": "",
+      "items": []
+    }
+  },
+  "profileOverrides": {},
+  "passwords": {},
+  "revokedAdmins": [],
+  "deletedIds": [],
+  "chatMessages": [],
+  "galleryItems": []
+}
