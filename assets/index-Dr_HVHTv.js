@@ -55042,11 +55042,13 @@ function k2() {
     })
 }
 function QY(n) {
-    return n === "Top Table" ? 3 : n === "Core Team" ? 2 : 1
+    return n === "Top Table" ? 3 : (n === "Core Team" || n === "Leadership") ? 2 : 1
 }
 function isAarushCommsUser(u) {if (!u) return !1;return String(u.memberId || "").trim().toUpperCase() === "OC10001" || String(u.name || "").trim().toLowerCase() === "aarush oberoi";}
+function canAccessCommsChannel(u, ch) {if (!u) return ch === "all";if (isAarushCommsUser(u)) return !0;const cat = String(u.category || "").trim().toLowerCase();const isAlum = Boolean(u.isAlumni) || cat === "alumni";if (isAlum) return ch === "all" || ch === "alumni";if (isMentorAccount(u) || cat === "mentors" || cat === "mentor") return ch === "all";if (cat === "top table") return ch !== "alumni";if (cat === "leadership") return ch === "all" || ch === "core-team" || ch === "leadership";if (cat === "core team") return ch === "all" || ch === "core-team";return ch === "all";}
 function canAccessLeadershipChannel(u) {if (!u) return !1;if (isAarushCommsUser(u)) return !0;if (u.isAlumni) return !1;const c = String(u.category || "").trim().toLowerCase();return c === "top table" || c === "leadership";}
 function canAccessAlumniChannel(u) {if (!u) return !1;if (isAarushCommsUser(u)) return !0;const c = String(u.category || "").trim().toLowerCase();return Boolean(u.isAlumni) || c === "alumni";}
+function isAlumniAccountOnly(u) {if (!u || isAarushCommsUser(u)) return !1;const c = String(u.category || "").trim().toLowerCase();return Boolean(u.isAlumni) || c === "alumni";}
 const JY = [{
     id: "all",
     label: "#ALL",
@@ -55110,7 +55112,7 @@ function cg(n) {
 function tK() {
     const {user: n} = Ws()
       , e = QY(n?.category)
-      , t = JY.filter(ye => ye.id === "alumni" || isAarushCommsUser(n) || ((ye.id === "leadership" ? canAccessLeadershipChannel(n) : e >= ye.minRank) && !(isMentorAccount(n) && (ye.id === "core-team" || ye.id === "top-table" || ye.id === "leadership"))))
+      , t = isMentorAccount(n) ? JY.filter(ye => ye.id === "all") : JY.slice()
       , [i,r] = D.useState("all")
       , [a,l] = D.useState("")
       , c = D.useRef(null)
@@ -55848,11 +55850,11 @@ function tK() {
                 },
                 children: t.map(ye => {
                     const Ie = i === ye.id
-                      , _locked = ye.id === "alumni" && !canAccessAlumniChannel(n);
+                      , _locked = !canAccessCommsChannel(n, ye.id);
                     return v.jsxs("button", {
                         type: "button",
                         disabled: _locked,
-                        title: _locked ? "Restricted — Alumni only" : void 0,
+                        title: _locked ? "Restricted for your rank" : void 0,
                         onClick: () => {
                             if (_locked) return;
                             r(ye.id),
@@ -60058,7 +60060,7 @@ function xK({stream: n, hasVisibleRemoteVideo: e, isPinned: t}) {
     })
 }
 function bK(n) {
-    return n === "Top Table" ? 3 : n === "Core Team" ? 2 : 1
+    return n === "Top Table" ? 3 : (n === "Core Team" || n === "Leadership") ? 2 : 1
 }
 const V2 = [{
     id: "all",
@@ -60801,9 +60803,9 @@ function SK() {
                 marginBottom: "1.5rem",
                 flexShrink: 0
             },
-            children: V2.filter(q => q.id === "alumni" || isAarushCommsUser(e) || ((q.id === "leadership" ? canAccessLeadershipChannel(e) : !0) && !(isMentorAccount(e) && (q.id === "core-team" || q.id === "top-table" || q.id === "leadership")))).map(q => {
+            children: (isMentorAccount(e) ? V2.filter(q => q.id === "all") : V2).map(q => {
                 const ae = i === q.id
-                  , Te = (q.id === "alumni" && !canAccessAlumniChannel(e)) || (!isAarushCommsUser(e) && t < q.minRank);
+                  , Te = !canAccessCommsChannel(e, q.id);
                 return v.jsxs("button", {
                     onClick: () => ye(q.id),
                     disabled: Te,
