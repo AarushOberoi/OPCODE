@@ -392,6 +392,10 @@
   }
 
 
+  function canManageGallery(member) {
+    return Boolean(member && member.isAdmin);
+  }
+
   function isAarushMember(member) {
     if (!member) return false;
     return (
@@ -1462,8 +1466,8 @@
     if (path === "/api/gallery" && method === "POST") {
       const members = await loadAllAccounts();
       const actor = await requireSession(members);
-      if (!actor || !actor.isAdmin) {
-        return jsonResponse({ error: "Admin access required." }, 403);
+      if (!canManageGallery(actor)) {
+        return jsonResponse({ error: "Only admins can manage gallery photos." }, 403);
       }
       const rawSrc = String(body.src || "").trim();
       if (!rawSrc) {
@@ -1497,8 +1501,8 @@
     if (galleryItemMatch && method === "DELETE") {
       const members = await loadAllAccounts();
       const actor = await requireSession(members);
-      if (!actor || !actor.isAdmin) {
-        return jsonResponse({ error: "Admin access required." }, 403);
+      if (!canManageGallery(actor)) {
+        return jsonResponse({ error: "Only admins can manage gallery photos." }, 403);
       }
       const targetId = decodeURIComponent(galleryItemMatch[1]);
       const current = readJsonStorage(GALLERY_KEY, []);
