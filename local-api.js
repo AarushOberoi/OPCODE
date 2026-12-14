@@ -188,7 +188,15 @@
       if (found) {
         saveMembersList(updated);
       } else {
-        scheduleCodeFileSync();
+        const jrList = readJsonStorage(JR_MEMBERS_KEY, []);
+        if (Array.isArray(jrList) && jrList.some((j) => String((j && j.memberId) || "").toUpperCase() === targetKey)) {
+          const nextJr = jrList.map((j) =>
+            String((j && j.memberId) || "").toUpperCase() === targetKey ? { ...j, ...publicPatch } : j
+          );
+          writeJsonStorage(JR_MEMBERS_KEY, nextJr);
+        } else {
+          scheduleCodeFileSync();
+        }
       }
     } catch {}
   }
@@ -212,6 +220,13 @@
         }
       }
       const overridesMap = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
+      const idbPhotos = await loadAllPhotosIdb();
+      const resolveCodePhoto = (key, rawVal) => {
+        const v = rawVal !== undefined && rawVal !== null ? String(rawVal) : "";
+        if (v === "") return "";
+        if (v.startsWith("idb://")) return idbPhotos[key] || "";
+        return v;
+      };
       const membersData = Array.isArray(membersRaw)
         ? membersRaw.map((m) => {
             const key = String(m.memberId || "").toUpperCase();
@@ -222,7 +237,10 @@
                 merged[field] = ov[field];
               }
             }
-            return sanitizePublicMemberForCode(merged);
+            merged.photoUrl = resolveCodePhoto(key, merged.photoUrl);
+            delete merged.loginUsername;
+            delete merged.password;
+            return merged;
           })
         : null;
       const stateData = buildSiteStatePayload();
@@ -313,7 +331,7 @@
         if (!disk || typeof disk !== "object") return;
         const localRev = Number(localStorage.getItem(STATE_REV_KEY)) || 0;
         const diskRev = Number(disk.revision) || 0;
-        if (diskRev > localRev) {
+        if (diskRev >= localRev) {
           if (typeof disk.defaultPassword === "string" && disk.defaultPassword && !localStorage.getItem(DEFAULT_PASSWORD_KEY)) {
             localStorage.setItem(DEFAULT_PASSWORD_KEY, disk.defaultPassword);
           }
@@ -340,7 +358,7 @@
             const localOverrides = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
             localStorage.setItem(
               PROFILE_OVERRIDES_KEY,
-              JSON.stringify({ ...disk.profileOverrides, ...localOverrides })
+              JSON.stringify(diskRev > localRev ? { ...localOverrides, ...disk.profileOverrides } : { ...disk.profileOverrides, ...localOverrides })
             );
           }
           if (disk.passwords && typeof disk.passwords === "object") {
@@ -396,14 +414,22 @@
     return Boolean(member && member.isAdmin);
   }
 
+  function isAlumniOnlyMember(member) {
+    if (!member || isAarushMember(member)) return false;
+    const cat = String(member.category || "").trim().toLowerCase();
+    return Boolean(member.isAlumni) || cat === "alumni";
+  }
+
   function canAccessAlumniChannel(member) {
     if (!member) return false;
+    if (isAarushMember(member)) return true;
     const cat = String(member.category || "").trim().toLowerCase();
     return Boolean(member.isAlumni) || cat === "alumni";
   }
 
   function canAccessLeadershipChannel(member) {
     if (!member) return false;
+    if (isAarushMember(member)) return true;
     const isAlumni = Boolean(member.isAlumni) || String(member.category || "").trim().toLowerCase() === "alumni";
     if (isAlumni) return false;
     const cat = String(member.category || "").trim().toLowerCase();
@@ -813,8 +839,10 @@
       const members = await loadMembers();
       const isAlumniMember = Boolean(body.isAlumni || body.category === "Alumni");
       const isMentorMember = !isAlumniMember && isMentorEntry(body);
+      const createActor = await requireSession(members);
+      const canCustomIdOnCreate = Boolean(createActor && isAarushMember(createActor));
       const memberId =
-        body.memberId && /^OC[AMJ]?1000\d+$/i.test(String(body.memberId).trim())
+        canCustomIdOnCreate && body.memberId && String(body.memberId).trim()
           ? String(body.memberId).trim().toUpperCase()
           : nextMemberId(members, isAlumniMember, isMentorMember);
       const deletedList = readJsonStorage(DELETED_IDS_KEY, []).filter(
@@ -1186,7 +1214,8 @@
       const customMap = readJsonStorage(PASSWORDS_KEY, {});
       customMap[String(target.memberId || "").toUpperCase()] = nextPass;
       writeJsonStorage(PASSWORDS_KEY, customMap);
-      showToast("✓ Password updated");
+      await flushCodeFilesToDisk(false);
+      showToast("✓ Password updated & code synced");
       return jsonResponse({ ok: true });
     }
 
@@ -1585,7 +1614,7 @@
     if (path === "/api/portal" || path.startsWith("/api/portal/")) {
       const membersForPortal = await loadAllAccounts();
       const portalActor = await requireSession(membersForPortal);
-      if (canAccessAlumniChannel(portalActor)) {
+      if (isAlumniOnlyMember(portalActor)) {
         return jsonResponse({ error: "Alumni accounts do not have access to event tracker boards." }, 403);
       }
     }
@@ -1783,9 +1812,6 @@
       if (!nextUsername) {
         return jsonResponse({ error: "Username cannot be empty." }, 400);
       }
-      if (/\s/.test(nextUsername) || nextUsername.length < 3 || nextUsername.length > 32) {
-        return jsonResponse({ error: "Use 3 to 32 characters with no spaces." }, 400);
-      }
       const taken = members.some(
         (m) =>
           m.memberId !== actor.memberId &&
@@ -1831,19 +1857,41 @@
         customMap[String(current.memberId || "").toUpperCase()] = String(body.password);
         writeJsonStorage(PASSWORDS_KEY, customMap);
       }
+      let updatedCurrent = current;
+      if (body.username !== undefined && String(body.username).trim() !== "") {
+        const nextLogin = String(body.username).trim();
+        const taken = members.some(
+          (m) =>
+            m.memberId !== current.memberId &&
+            (String(m.loginUsername || "").toLowerCase() === nextLogin.toLowerCase() ||
+              String(m.memberId || "").toLowerCase() === nextLogin.toLowerCase())
+        );
+        if (taken) {
+          return jsonResponse({ error: "That login username is already taken." }, 409);
+        }
+        const curKey = String(current.memberId || "").toUpperCase();
+        const overridesMap = readJsonStorage(PROFILE_OVERRIDES_KEY, {});
+        overridesMap[curKey] = { ...(overridesMap[curKey] || {}), loginUsername: nextLogin };
+        writeJsonStorage(PROFILE_OVERRIDES_KEY, overridesMap);
+        updatedCurrent = applyAccessPolicy({ ...updatedCurrent, loginUsername: nextLogin });
+        await flushCodeFilesToDisk(false);
+      }
       if (
-        body.username &&
-        String(body.username).trim().toUpperCase() !== String(current.memberId || "").toUpperCase()
+        body.memberId !== undefined &&
+        String(body.memberId).trim() !== "" &&
+        String(body.memberId).trim().toUpperCase() !== String(current.memberId || "").toUpperCase()
       ) {
         if (!isAarushMember(current)) {
           showToast("\u26a0 Only Aarush Oberoi can change IDs");
           return jsonResponse({ error: "Only Aarush Oberoi can change member IDs." }, 403);
         }
-        const idRes = await applyMemberIdChange(members, current, body.username);
+        const idRes = await applyMemberIdChange(members, updatedCurrent, body.memberId);
         if (idRes.error) return jsonResponse({ error: idRes.error }, idRes.status);
-        showToast("✓ Profile saved");
-        return jsonResponse(idRes.member);
+        updatedCurrent = idRes.member;
+        await flushCodeFilesToDisk(false);
       }
+      showToast("✓ Profile saved");
+      return jsonResponse(updatedCurrent);
       showToast("✓ Profile saved");
       return jsonResponse(current);
     }
