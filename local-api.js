@@ -30,10 +30,10 @@
     OC100015: "opcode 2026",
     OC100016: "opcode 2026",
     OC100017: "opcode 2026",
-    OC100018: "opcode 2026",
     OC100019: "opcode 2026",
     OC100020: "opcode 2026",
     OC100021: "opcode 2026",
+    OC100022: "opcode 2026",
     OCA10001: "opcode 2026",
     OCA10002: "opcode 2026",
     OCA10003: "opcode 2026",
@@ -53,7 +53,7 @@
     OCM10004: "opcode 2026",
     OCM10005: "opcode 2026",
     OCM10006: "opcode 2026",
-    OC100022: "opcode 2026",
+    OC100018: "opcode 2026",
     OCJ10001: "opcode 2026",
     OCJ10002: "opcode 2026",
     OCJ10003: "opcode 2026",
@@ -394,6 +394,20 @@
 
   function canManageGallery(member) {
     return Boolean(member && member.isAdmin);
+  }
+
+  function canAccessAlumniChannel(member) {
+    if (!member) return false;
+    const cat = String(member.category || "").trim().toLowerCase();
+    return Boolean(member.isAlumni) || cat === "alumni";
+  }
+
+  function canAccessLeadershipChannel(member) {
+    if (!member) return false;
+    const isAlumni = Boolean(member.isAlumni) || String(member.category || "").trim().toLowerCase() === "alumni";
+    if (isAlumni) return false;
+    const cat = String(member.category || "").trim().toLowerCase();
+    return cat === "top table" || cat === "leadership";
   }
 
   function isAarushMember(member) {
@@ -1568,6 +1582,14 @@
       return base;
     };
 
+    if (path === "/api/portal" || path.startsWith("/api/portal/")) {
+      const membersForPortal = await loadAllAccounts();
+      const portalActor = await requireSession(membersForPortal);
+      if (canAccessAlumniChannel(portalActor)) {
+        return jsonResponse({ error: "Alumni accounts do not have access to event tracker boards." }, 403);
+      }
+    }
+
     if (path === "/api/portal" && method === "GET") {
       return jsonResponse(loadPortalBoard());
     }
@@ -1612,12 +1634,16 @@
       const actorIsMentor =
         actor &&
         (isMentorEntry(actor) || /^OCM/i.test(String(actor.memberId || "")));
+      const actorCanLeadership = canAccessLeadershipChannel(actor);
+      const actorCanAlumni = canAccessAlumniChannel(actor);
       const channels = actorIsMentor
         ? [{ id: "all", label: "SECTOR // ALL" }]
         : [
             { id: "all", label: "SECTOR // ALL" },
             { id: "core-team", label: "SECTOR // CORE-TEAM" },
+            ...(actorCanLeadership ? [{ id: "leadership", label: "SECTOR // LEADERSHIP" }] : []),
             { id: "top-table", label: "SECTOR // TOP-TABLE" },
+            ...(actorCanAlumni ? [{ id: "alumni", label: "SECTOR // ALUMNI" }] : []),
           ];
       return jsonResponse({
         wsUrl: "",
@@ -1650,13 +1676,24 @@
       const subPath = path.slice("/api/chat/".length);
       const parts = subPath.split("/").filter(Boolean);
       const channel = parts[0] || "all";
+      const actorCanLeadership = canAccessLeadershipChannel(actor);
+      const actorCanAlumni = canAccessAlumniChannel(actor);
+      if (channel === "leadership" && !actorCanLeadership) {
+        return jsonResponse({ error: "Only Top Table and Leadership members can access this comms channel." }, 403);
+      }
+      if (channel === "alumni" && !actorCanAlumni) {
+        return jsonResponse({ error: "Only Alumni can access this comms channel." }, 403);
+      }
       if (actorIsMentor && (channel === "core-team" || channel === "top-table")) {
         return jsonResponse({ error: "Mentors cannot access this comms channel." }, 403);
       }
       if (method === "GET") {
-        const visible = actorIsMentor
-          ? chats.filter((c) => c.channel !== "core-team" && c.channel !== "top-table")
-          : chats;
+        const visible = chats.filter((c) => {
+          if (c.channel === "leadership" && !actorCanLeadership) return false;
+          if (c.channel === "alumni" && !actorCanAlumni) return false;
+          if (actorIsMentor && (c.channel === "core-team" || c.channel === "top-table")) return false;
+          return true;
+        });
         if (channel === "all" && parts.length === 1) {
           return jsonResponse(visible);
         }
@@ -2088,6 +2125,7 @@
 
   if (typeof window !== "undefined") {
     const obs = new MutationObserver(() => { mountUsernameEditor(); mountMemberIdEditor(); mountCodeSyncBar(); });
+
     async function mountCodeSyncBar() {
       try {
         const session = readJsonStorage(SESSION_KEY, null);
