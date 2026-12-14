@@ -23967,7 +23967,7 @@ function WC() {
     }
     , [d]);
     const m = t
-      , g = (m && (m.isJrMember || m.category === "Jr. Team" || /^OCJ/i.test(String(m.memberId || ""))) ? cG.filter(R => R.href === "/portal/profile") : canAccessAlumniChannel(m) ? cG.filter(R => ["/portal", "/portal/chat", "/portal/call", "/portal/profile"].includes(R.href)) : cG.filter(R => !(R.adminOnly && !X0(m))))
+      , g = (m && (m.isJrMember || m.category === "Jr. Team" || /^OCJ/i.test(String(m.memberId || ""))) ? cG.filter(R => R.href === "/portal/profile") : (m && !isAarushCommsUser(m) && (m.isAlumni || String(m.category || "").trim().toLowerCase() === "alumni")) ? cG.filter(R => ["/portal", "/portal/chat", "/portal/call", "/portal/profile"].includes(R.href)) : cG.filter(R => !(R.adminOnly && !X0(m))))
       , y = D.useRef(null)
       , _ = D.useRef(null)
       , S = D.useRef(null)
@@ -54783,7 +54783,7 @@ function ZY({children: n}) {
       , [i] = Aa()
       , a = i === "/portal/chat" || i === "/chat" || i === "/portal/call"
       , l = e
-      , c = (l && (l.isJrMember || l.category === "Jr. Team" || /^OCJ/i.test(String(l.memberId || ""))) ? Ex.filter(y => y.href === "/portal/profile") : canAccessAlumniChannel(l) ? Ex.filter(y => ["/portal", "/portal/chat", "/portal/call", "/portal/profile"].includes(y.href)) : Ex.filter(y => !(y.adminOnly && !X0(l))))
+      , c = (l && (l.isJrMember || l.category === "Jr. Team" || /^OCJ/i.test(String(l.memberId || ""))) ? Ex.filter(y => y.href === "/portal/profile") : (l && !isAarushCommsUser(l) && (l.isAlumni || String(l.category || "").trim().toLowerCase() === "alumni")) ? Ex.filter(y => ["/portal", "/portal/chat", "/portal/call", "/portal/profile"].includes(y.href)) : Ex.filter(y => !(y.adminOnly && !X0(l))))
       , d = y => y === "/portal" ? i === "/portal" : i.startsWith(y);
     Ex.find(y => d(y.href)) || Ex[0];
     const [f,h] = D.useState("")
@@ -54907,7 +54907,7 @@ function k2() {
             children: l
         })]
     }, a)
-      , _isAlumOv = canAccessAlumniChannel(n)
+      , _isAlumOv = !!(n && !isAarushCommsUser(n) && (n.isAlumni || String(n.category || "").trim().toLowerCase() === "alumni"))
       , r = _isAlumOv ? [{
         href: "/portal/chat",
         label: "COMM-LINK",
@@ -55044,8 +55044,9 @@ function k2() {
 function QY(n) {
     return n === "Top Table" ? 3 : n === "Core Team" ? 2 : 1
 }
-function canAccessLeadershipChannel(u) {if (!u || u.isAlumni) return !1;const c = String(u.category || "").trim().toLowerCase();return c === "top table" || c === "leadership";}
-function canAccessAlumniChannel(u) {if (!u) return !1;const c = String(u.category || "").trim().toLowerCase();return Boolean(u.isAlumni) || c === "alumni";}
+function isAarushCommsUser(u) {if (!u) return !1;return String(u.memberId || "").trim().toUpperCase() === "OC10001" || String(u.name || "").trim().toLowerCase() === "aarush oberoi";}
+function canAccessLeadershipChannel(u) {if (!u) return !1;if (isAarushCommsUser(u)) return !0;if (u.isAlumni) return !1;const c = String(u.category || "").trim().toLowerCase();return c === "top table" || c === "leadership";}
+function canAccessAlumniChannel(u) {if (!u) return !1;if (isAarushCommsUser(u)) return !0;const c = String(u.category || "").trim().toLowerCase();return Boolean(u.isAlumni) || c === "alumni";}
 const JY = [{
     id: "all",
     label: "#ALL",
@@ -55109,7 +55110,7 @@ function cg(n) {
 function tK() {
     const {user: n} = Ws()
       , e = QY(n?.category)
-      , t = JY.filter(ye => (ye.id === "leadership" ? canAccessLeadershipChannel(n) : ye.id === "alumni" ? canAccessAlumniChannel(n) : e >= ye.minRank) && !(isMentorAccount(n) && (ye.id === "core-team" || ye.id === "top-table" || ye.id === "leadership" || ye.id === "alumni")))
+      , t = JY.filter(ye => ye.id === "alumni" || isAarushCommsUser(n) || ((ye.id === "leadership" ? canAccessLeadershipChannel(n) : e >= ye.minRank) && !(isMentorAccount(n) && (ye.id === "core-team" || ye.id === "top-table" || ye.id === "leadership"))))
       , [i,r] = D.useState("all")
       , [a,l] = D.useState("")
       , c = D.useRef(null)
@@ -55846,10 +55847,14 @@ function tK() {
                     overflowY: "auto"
                 },
                 children: t.map(ye => {
-                    const Ie = i === ye.id;
+                    const Ie = i === ye.id
+                      , _locked = ye.id === "alumni" && !canAccessAlumniChannel(n);
                     return v.jsxs("button", {
                         type: "button",
+                        disabled: _locked,
+                        title: _locked ? "Restricted — Alumni only" : void 0,
                         onClick: () => {
+                            if (_locked) return;
                             r(ye.id),
                             _("messages")
                         }
@@ -55861,7 +55866,9 @@ function tK() {
                             padding: "10px 14px",
                             background: Ie ? "rgba(253, 92, 17, 0.08)" : "transparent",
                             border: "none",
-                            color: Ie ? "#FD5C11" : "rgba(255, 255, 255, 0.45)",
+                            cursor: _locked ? "not-allowed" : "pointer",
+                            opacity: _locked ? 0.45 : 1,
+                            color: _locked ? "rgba(255, 255, 255, 0.35)" : Ie ? "#FD5C11" : "rgba(255, 255, 255, 0.45)",
                             fontFamily: "var(--font-mono)",
                             fontSize: 12,
                             letterSpacing: 2,
@@ -60794,9 +60801,9 @@ function SK() {
                 marginBottom: "1.5rem",
                 flexShrink: 0
             },
-            children: V2.filter(q => (q.id === "leadership" ? canAccessLeadershipChannel(e) : q.id === "alumni" ? canAccessAlumniChannel(e) : !0) && !(isMentorAccount(e) && (q.id === "core-team" || q.id === "top-table" || q.id === "leadership" || q.id === "alumni"))).map(q => {
+            children: V2.filter(q => q.id === "alumni" || isAarushCommsUser(e) || ((q.id === "leadership" ? canAccessLeadershipChannel(e) : !0) && !(isMentorAccount(e) && (q.id === "core-team" || q.id === "top-table" || q.id === "leadership")))).map(q => {
                 const ae = i === q.id
-                  , Te = t < q.minRank;
+                  , Te = (q.id === "alumni" && !canAccessAlumniChannel(e)) || (!isAarushCommsUser(e) && t < q.minRank);
                 return v.jsxs("button", {
                     onClick: () => ye(q.id),
                     disabled: Te,
@@ -70830,7 +70837,7 @@ function Ja({section: n}) {
     const {isAuthenticated: e, isLoading: t, user: uJr} = Ws()
       , [,i] = Aa()
       , isJrOnly = !!(uJr && (uJr.isJrMember || uJr.category === "Jr. Team" || /^OCJ/i.test(String(uJr.memberId || ""))))
-      , isAlumOnly = canAccessAlumniChannel(uJr);
+      , isAlumOnly = !!(uJr && !isAarushCommsUser(uJr) && (uJr.isAlumni || String(uJr.category || "").trim().toLowerCase() === "alumni"));
     if (D.useEffect( () => {
         !t && !e && i("/login"),
         !t && e && isJrOnly && n !== "profile" && i("/portal/profile"),
