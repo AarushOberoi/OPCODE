@@ -1,8 +1,189 @@
 {
-  "updatedAt": "2026-12-13T22:08:14+05:30",
-  "revision": 1,
+  "updatedAt": "2026-12-14T02:39:48.792Z",
+  "revision": 154,
   "defaultPassword": "opcode 2026",
-  "jrMembers": [],
+  "jrMembers": [
+    {
+      "id": 1,
+      "memberId": "OCJ10001",
+      "name": "Navya Narang",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 1,
+      "photoUrl": ""
+    },
+    {
+      "id": 2,
+      "memberId": "OCJ10002",
+      "name": "Kaizeen Nagpal",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 2,
+      "photoUrl": ""
+    },
+    {
+      "id": 3,
+      "memberId": "OCJ10003",
+      "name": "Karmann Singh",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 3,
+      "photoUrl": ""
+    },
+    {
+      "id": 4,
+      "memberId": "OCJ10004",
+      "name": "Roubal Sharma",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 4,
+      "photoUrl": ""
+    },
+    {
+      "id": 5,
+      "memberId": "OCJ10005",
+      "name": "Avneet Singh",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 5,
+      "photoUrl": ""
+    },
+    {
+      "id": 6,
+      "memberId": "OCJ10006",
+      "name": "Divisha Aggarwal",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 6,
+      "photoUrl": ""
+    },
+    {
+      "id": 7,
+      "memberId": "OCJ10007",
+      "name": "Geet Kaur",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 7,
+      "photoUrl": ""
+    },
+    {
+      "id": 8,
+      "memberId": "OCJ10008",
+      "name": "Aaliyah Malik",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 8,
+      "photoUrl": ""
+    },
+    {
+      "id": 9,
+      "memberId": "OCJ10009",
+      "name": "Kunal Garg",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 9,
+      "photoUrl": ""
+    },
+    {
+      "id": 10,
+      "memberId": "OCJ100010",
+      "name": "Smayra Phutela",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 10,
+      "photoUrl": ""
+    },
+    {
+      "id": 11,
+      "memberId": "OCJ100011",
+      "name": "Aarav Dhalla",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 11,
+      "photoUrl": ""
+    },
+    {
+      "id": 12,
+      "memberId": "OCJ100012",
+      "name": "Lavyansh",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 12,
+      "photoUrl": ""
+    },
+    {
+      "id": 13,
+      "memberId": "OCJ100013",
+      "name": "Aadvik Dhawan",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 13,
+      "photoUrl": ""
+    },
+    {
+      "id": 14,
+      "memberId": "OCJ100014",
+      "name": "Taishaa Sharma",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 14,
+      "photoUrl": ""
+    },
+    {
+      "id": 15,
+      "memberId": "OCJ100015",
+      "name": "Kartik Aneja",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 15,
+      "photoUrl": ""
+    },
+    {
+      "id": 16,
+      "memberId": "OCJ100016",
+      "name": "Kanav Singh",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 16,
+      "photoUrl": ""
+    },
+    {
+      "id": 17,
+      "memberId": "OCJ100017",
+      "name": "Veer Sethi",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 17,
+      "photoUrl": ""
+    },
+    {
+      "id": 18,
+      "memberId": "OCJ100018",
+      "name": "Jasraj Singh",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 18,
+      "photoUrl": ""
+    },
+    {
+      "id": 19,
+      "memberId": "OCJ100019",
+      "name": "Dhruvraj Singh",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 19,
+      "photoUrl": ""
+    },
+    {
+      "id": 20,
+      "memberId": "OCJ100020",
+      "name": "Divit Gupta",
+      "role": "Jr. Technocrat",
+      "category": "Jr. Team",
+      "sortOrder": 20,
+      "photoUrl": ""
+    }
+  ],
   "pageContent": [],
   "portalBoards": {
     "xenium": {
@@ -18,9 +199,142 @@
       "items": []
     }
   },
-  "profileOverrides": {},
+  "profileOverrides": {
+    "OCM10001": {
+      "photoUrl": ""
+    },
+    "OCM10002": {
+      "photoUrl": ""
+    },
+    "OCM10003": {
+      "photoUrl": ""
+    },
+    "OCM10004": {
+      "photoUrl": ""
+    },
+    "OCM10005": {
+      "photoUrl": ""
+    },
+    "OCM10006": {
+      "photoUrl": ""
+    },
+    "OC10004": {
+      "photoUrl": "idb://OC10004"
+    },
+    "OC10005": {
+      "photoUrl": "idb://OC10005"
+    },
+    "OC10006": {
+      "photoUrl": "idb://OC10006"
+    },
+    "OC10007": {
+      "photoUrl": "idb://OC10007"
+    },
+    "OC10008": {
+      "photoUrl": "idb://OC10008"
+    },
+    "OC10009": {
+      "photoUrl": "idb://OC10009"
+    },
+    "OC100010": {
+      "photoUrl": "idb://OC100010"
+    },
+    "OC100011": {
+      "photoUrl": "idb://OC100011"
+    },
+    "OC100012": {
+      "photoUrl": "idb://OC100012"
+    },
+    "OC100013": {
+      "photoUrl": ""
+    },
+    "OC100014": {
+      "photoUrl": "idb://OC100014"
+    },
+    "OC100015": {
+      "photoUrl": ""
+    },
+    "OC100016": {
+      "photoUrl": "idb://OC100016"
+    },
+    "OCA10001": {
+      "photoUrl": "idb://OCA10001"
+    },
+    "OCA10002": {
+      "photoUrl": "idb://OCA10002"
+    },
+    "OCA10003": {
+      "photoUrl": "idb://OCA10003"
+    },
+    "OCA10004": {
+      "photoUrl": "idb://OCA10004"
+    },
+    "OCA10005": {
+      "photoUrl": "idb://OCA10005"
+    },
+    "OCA10006": {
+      "photoUrl": ""
+    },
+    "OCA10007": {
+      "photoUrl": ""
+    },
+    "OCA10008": {
+      "photoUrl": "idb://OCA10008"
+    },
+    "OCA10009": {
+      "photoUrl": "idb://OCA10009"
+    },
+    "OCA100011": {
+      "photoUrl": ""
+    },
+    "OCA100010": {
+      "photoUrl": ""
+    },
+    "OC100018": {
+      "loginUsername": "kavyansh"
+    },
+    "OC100019": {
+      "photoUrl": ""
+    },
+    "OC100020": {
+      "photoUrl": "idb://OC100020"
+    }
+  },
   "passwords": {},
-  "revokedAdmins": [],
+  "revokedAdmins": [
+    "OCM10001",
+    "OCM10002",
+    "OCM10003",
+    "OCM10004",
+    "OCM10005",
+    "OCM10006",
+    "OC10004",
+    "OC10005",
+    "OC10006",
+    "OC10007",
+    "OC10008",
+    "OC10009",
+    "OC100010",
+    "OC100011",
+    "OC100012",
+    "OC100013",
+    "OC100014",
+    "OC100015",
+    "OC100016",
+    "OCA10001",
+    "OCA10002",
+    "OCA10003",
+    "OCA10004",
+    "OCA10005",
+    "OCA10006",
+    "OCA10007",
+    "OCA10008",
+    "OCA10009",
+    "OCA100011",
+    "OCA100010",
+    "OC100019",
+    "OC100020"
+  ],
   "deletedIds": [],
   "chatMessages": [],
   "galleryItems": []
