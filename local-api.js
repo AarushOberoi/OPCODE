@@ -414,6 +414,20 @@
     return Boolean(member && member.isAdmin);
   }
 
+  function canAccessCommsChannel(member, ch) {
+    const channelId = String(ch || "all").trim().toLowerCase();
+    if (!member) return channelId === "all";
+    if (isAarushMember(member)) return true;
+    const cat = String(member.category || "").trim().toLowerCase();
+    const isAlum = Boolean(member.isAlumni) || cat === "alumni";
+    if (isAlum) return channelId === "all" || channelId === "alumni";
+    if (isMentorEntry(member) || cat === "mentors" || cat === "mentor") return channelId === "all";
+    if (cat === "top table") return channelId !== "alumni";
+    if (cat === "leadership") return channelId === "all" || channelId === "core-team" || channelId === "leadership";
+    if (cat === "core team") return channelId === "all" || channelId === "core-team";
+    return channelId === "all";
+  }
+
   function isAlumniOnlyMember(member) {
     if (!member || isAarushMember(member)) return false;
     const cat = String(member.category || "").trim().toLowerCase();
@@ -425,6 +439,14 @@
     if (isAarushMember(member)) return true;
     const cat = String(member.category || "").trim().toLowerCase();
     return Boolean(member.isAlumni) || cat === "alumni";
+  }
+
+  function canAccessCoreTeamChannel(member) {
+    if (!member) return false;
+    if (isAarushMember(member)) return true;
+    const cat = String(member.category || "").trim().toLowerCase();
+    if (Boolean(member.isAlumni) || cat === "alumni") return false;
+    return cat === "top table" || cat === "leadership" || cat === "core team";
   }
 
   function canAccessLeadershipChannel(member) {
@@ -1663,17 +1685,19 @@
       const actorIsMentor =
         actor &&
         (isMentorEntry(actor) || /^OCM/i.test(String(actor.memberId || "")));
-      const actorCanLeadership = canAccessLeadershipChannel(actor);
-      const actorCanAlumni = canAccessAlumniChannel(actor);
-      const channels = actorIsMentor
+      const baseChannels = actorIsMentor
         ? [{ id: "all", label: "SECTOR // ALL" }]
         : [
             { id: "all", label: "SECTOR // ALL" },
             { id: "core-team", label: "SECTOR // CORE-TEAM" },
-            ...(actorCanLeadership ? [{ id: "leadership", label: "SECTOR // LEADERSHIP" }] : []),
+            { id: "leadership", label: "SECTOR // LEADERSHIP" },
             { id: "top-table", label: "SECTOR // TOP-TABLE" },
-            ...(actorCanAlumni ? [{ id: "alumni", label: "SECTOR // ALUMNI" }] : []),
+            { id: "alumni", label: "SECTOR // ALUMNI" },
           ];
+      const channels = baseChannels.map((ch) => ({
+        ...ch,
+        restricted: !canAccessCommsChannel(actor, ch.id),
+      }));
       return jsonResponse({
         wsUrl: "",
         iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
@@ -1705,24 +1729,11 @@
       const subPath = path.slice("/api/chat/".length);
       const parts = subPath.split("/").filter(Boolean);
       const channel = parts[0] || "all";
-      const actorCanLeadership = canAccessLeadershipChannel(actor);
-      const actorCanAlumni = canAccessAlumniChannel(actor);
-      if (channel === "leadership" && !actorCanLeadership) {
-        return jsonResponse({ error: "Only Top Table and Leadership members can access this comms channel." }, 403);
-      }
-      if (channel === "alumni" && !actorCanAlumni) {
-        return jsonResponse({ error: "Only Alumni can access this comms channel." }, 403);
-      }
-      if (actorIsMentor && (channel === "core-team" || channel === "top-table")) {
-        return jsonResponse({ error: "Mentors cannot access this comms channel." }, 403);
+      if (!canAccessCommsChannel(actor, channel)) {
+        return jsonResponse({ error: "This comms channel is restricted for your rank." }, 403);
       }
       if (method === "GET") {
-        const visible = chats.filter((c) => {
-          if (c.channel === "leadership" && !actorCanLeadership) return false;
-          if (c.channel === "alumni" && !actorCanAlumni) return false;
-          if (actorIsMentor && (c.channel === "core-team" || c.channel === "top-table")) return false;
-          return true;
-        });
+        const visible = chats.filter((c) => canAccessCommsChannel(actor, c.channel || "all"));
         if (channel === "all" && parts.length === 1) {
           return jsonResponse(visible);
         }
