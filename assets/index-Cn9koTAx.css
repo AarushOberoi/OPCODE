@@ -3996,7 +3996,8 @@ p {
 }
 
 .gallery-lightbox {
-    z-index: 100;
+    z-index: 100000;
+    backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     background: #000000d9;
     justify-content: center;
@@ -4010,7 +4011,7 @@ p {
 .gallery-lightbox__close {
     color: #fff;
     cursor: pointer;
-    z-index: 102;
+    z-index: 100002;
     background: #ffffff0d;
     border: 1px solid #ffffff14;
     border-radius: 50%;
@@ -4033,7 +4034,7 @@ p {
 .gallery-lightbox__nav {
     color: #fff;
     cursor: pointer;
-    z-index: 101;
+    z-index: 100001;
     background: #ffffff0a;
     border: 1px solid #ffffff14;
     border-radius: 50%;
@@ -8206,7 +8207,7 @@ body:not(.ref-site-active):after {
 }
 
 .marquee-item:after {
-    content: "  ✦  ";
+    content: "  âœ¦  ";
     color: #fff6
 }
 
@@ -8909,7 +8910,7 @@ nav.oc-dock {
 }
 
 .xenium-checklist li:before {
-    content: "▸";
+    content: "â–¸";
     color: #fd5c11;
     position: absolute;
     left: 0
