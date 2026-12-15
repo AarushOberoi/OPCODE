@@ -63838,15 +63838,17 @@ function j$() {
                     })
                 })]
             })
-        }), activeIdx !== null && visible[activeIdx] && v.jsxs("div", {
+        }), activeIdx !== null && visible[activeIdx] && typeof document < "u" && wd.createPortal(v.jsxs("div", {
             role: "dialog",
             "aria-modal": "true",
             onClick: () => setActiveIdx(null),
             style: {
                 position: "fixed",
                 inset: 0,
-                zIndex: 9999,
-                background: "rgba(0,0,0,0.92)",
+                zIndex: 100000,
+                background: "rgba(0,0,0,0.85)",
+                backdropFilter: "blur(20px)",
+                WebkitBackdropFilter: "blur(20px)",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -63897,7 +63899,7 @@ function j$() {
                     children: "CLOSE"
                 })]
             })]
-        })]
+        }), document.body)]
     });
 }
 const Jl = ["/Gallery/OPCODE founding team.png", "/Gallery/stats-bg.png"];
@@ -64117,7 +64119,7 @@ function H$() {
                     })]
                 })
              })
-        }), e !== null && v.jsxs("div", {
+        }), e !== null && typeof document < "u" && wd.createPortal(v.jsxs("div", {
             className: "gallery-lightbox",
             onClick: () => t(null),
             children: [v.jsx("button", {
@@ -64159,7 +64161,7 @@ function H$() {
                 "aria-label": "Next image",
                 children: v.jsx(_z, {})
             })]
-        })]
+        }), document.body)]
     })
 }
 const G$ = [{
