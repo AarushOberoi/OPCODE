@@ -63949,23 +63949,28 @@ function H$() {
       , {data: i} = er({
         queryKey: ["/api/page-content/xenium"],
         queryFn: () => fi("/api/page-content/xenium").catch( () => null)
-    });
+    })
+      , {data: galItems} = er({
+        queryKey: ["/api/gallery"],
+        queryFn: () => fi("/api/gallery").catch( () => [])
+    })
+      , xeniumPhotos = D.useMemo( () => {
+        const extra = Array.isArray(galItems) ? galItems.map(g => g && g.src).filter(Boolean) : [];
+        const seen = new Set(Jl);
+        const merged = [...Jl];
+        for (const s of extra) {
+            if (!seen.has(s)) {
+                seen.add(s);
+                merged.push(s);
+            }
+        }
+        return merged;
+    }
+    , [galItems]);
     return D.useEffect( () => {
         if (!n.current || i?.content)
             return;
         const r = Ye.context( () => {
-            const a = n.current?.querySelector(".gallery-grid");
-            a && Ye.from(a.querySelectorAll(".gallery-tile"), {
-                scrollTrigger: {
-                    trigger: a,
-                    start: "top 85%"
-                },
-                opacity: 0,
-                y: 30,
-                duration: .5,
-                stagger: .06,
-                ease: "power2.out"
-            }),
             Ye.from(".what-card", {
                 scrollTrigger: {
                     trigger: "#xenium-events",
@@ -63987,14 +63992,14 @@ function H$() {
             return;
         const r = a => {
             a.key === "Escape" && t(null),
-            a.key === "ArrowRight" && t(l => l !== null && l < Jl.length - 1 ? l + 1 : 0),
-            a.key === "ArrowLeft" && t(l => l !== null && l > 0 ? l - 1 : Jl.length - 1)
+            a.key === "ArrowRight" && t(l => l !== null && l < xeniumPhotos.length - 1 ? l + 1 : 0),
+            a.key === "ArrowLeft" && t(l => l !== null && l > 0 ? l - 1 : xeniumPhotos.length - 1)
         }
         ;
         return window.addEventListener("keydown", r),
         () => window.removeEventListener("keydown", r)
     }
-    , [e]),
+    , [e, xeniumPhotos.length]),
     i?.content ? v.jsx("div", {
         dangerouslySetInnerHTML: {
             __html: i.content
@@ -64030,7 +64035,7 @@ function H$() {
                     className: "video-embed",
                     id: "xenium-video",
                     children: v.jsx("iframe", {
-                        src: "https://www.youtube.com/embed/eMcAMLxwbp8?si=sl64buRC9LFZHUPf",
+                        src: "https://www.youtube.com/embed/_9LGzL6rh2I?si=iNTGwskuBpBe6d_H",
                         title: "Xenium 2026",
                         allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share",
                         allowFullScreen: !0
@@ -64052,8 +64057,9 @@ function H$() {
                 }), v.jsx("div", {
                     className: "gallery-grid",
                     id: "xenium-gallery",
-                    children: Jl.map( (r, a) => v.jsxs("div", {
+                    children: xeniumPhotos.map( (r, a) => v.jsxs("div", {
                         className: "gallery-tile",
+                        style: { opacity: 1 },
                         role: "button",
                         tabIndex: 0,
                         onClick: () => t(a),
@@ -64061,7 +64067,8 @@ function H$() {
                         children: [v.jsx("img", {
                             src: r,
                             alt: `Xenium 2026 moment ${a + 1}`,
-                            loading: "lazy"
+                            loading: "eager",
+                            style: { opacity: 1, display: "block" }
                         }), v.jsxs("div", {
                             className: "gallery-tile__overlay",
                             children: [v.jsx(Tz, {
@@ -64126,7 +64133,7 @@ function H$() {
                 className: "gallery-lightbox__nav gallery-lightbox__nav--prev",
                 onClick: r => {
                     r.stopPropagation(),
-                    t(a => a !== null && a > 0 ? a - 1 : Jl.length - 1)
+                    t(a => a !== null && a > 0 ? a - 1 : xeniumPhotos.length - 1)
                 }
                 ,
                 "aria-label": "Previous image",
@@ -64135,18 +64142,18 @@ function H$() {
                 className: "gallery-lightbox__content",
                 onClick: r => r.stopPropagation(),
                 children: [v.jsx("img", {
-                    src: Jl[e],
+                    src: xeniumPhotos[e],
                     alt: `Xenium 2026 moment ${e + 1}`,
                     className: "gallery-lightbox__img"
                 }), v.jsxs("div", {
                     className: "gallery-lightbox__counter",
-                    children: [e + 1, " / ", Jl.length]
+                    children: [e + 1, " / ", xeniumPhotos.length]
                 })]
             }), v.jsx("button", {
                 className: "gallery-lightbox__nav gallery-lightbox__nav--next",
                 onClick: r => {
                     r.stopPropagation(),
-                    t(a => a !== null && a < Jl.length - 1 ? a + 1 : 0)
+                    t(a => a !== null && a < xeniumPhotos.length - 1 ? a + 1 : 0)
                 }
                 ,
                 "aria-label": "Next image",
