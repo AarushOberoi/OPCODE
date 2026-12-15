@@ -63635,8 +63635,8 @@ function j$() {
         if (activeIdx === null) return;
         const onKey = ev => {
             if (ev.key === "Escape") setActiveIdx(null);
-            if (ev.key === "ArrowRight" && visible.length > 0) setActiveIdx(p => (p + 1) % visible.length);
-            if (ev.key === "ArrowLeft" && visible.length > 0) setActiveIdx(p => (p - 1 + visible.length) % visible.length);
+            if (ev.key === "ArrowRight" && visible.length > 0) setActiveIdx(p => (p !== null && p < visible.length - 1 ? p + 1 : p));
+            if (ev.key === "ArrowLeft" && visible.length > 0) setActiveIdx(p => (p !== null && p > 0 ? p - 1 : p));
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
@@ -63873,10 +63873,10 @@ function j$() {
                     flexWrap: "wrap",
                     justifyContent: "center"
                 },
-                children: [v.jsx("button", {
+                children: [activeIdx > 0 && v.jsx("button", {
                     type: "button",
                     className: "portal-btn portal-btn--ghost",
-                    onClick: () => setActiveIdx(p => (p - 1 + visible.length) % visible.length),
+                    onClick: () => setActiveIdx(p => (p > 0 ? p - 1 : 0)),
                     children: "PREV"
                 }), v.jsx("span", {
                     className: "mono",
@@ -63885,10 +63885,10 @@ function j$() {
                         fontSize: "0.85rem"
                     },
                     children: visible[activeIdx].title
-                }), v.jsx("button", {
+                }), activeIdx < visible.length - 1 && v.jsx("button", {
                     type: "button",
                     className: "portal-btn portal-btn--ghost",
-                    onClick: () => setActiveIdx(p => (p + 1) % visible.length),
+                    onClick: () => setActiveIdx(p => (p < visible.length - 1 ? p + 1 : p)),
                     children: "NEXT"
                 }), v.jsx("button", {
                     type: "button",
@@ -63992,8 +63992,8 @@ function H$() {
             return;
         const r = a => {
             a.key === "Escape" && t(null),
-            a.key === "ArrowRight" && t(l => l !== null && l < xeniumPhotos.length - 1 ? l + 1 : 0),
-            a.key === "ArrowLeft" && t(l => l !== null && l > 0 ? l - 1 : xeniumPhotos.length - 1)
+            a.key === "ArrowRight" && t(l => l !== null && l < xeniumPhotos.length - 1 ? l + 1 : l),
+            a.key === "ArrowLeft" && t(l => l !== null && l > 0 ? l - 1 : l)
         }
         ;
         return window.addEventListener("keydown", r),
@@ -64129,11 +64129,11 @@ function H$() {
                 ,
                 "aria-label": "Close lightbox",
                 children: v.jsx(mT, {})
-            }), v.jsx("button", {
+            }), e > 0 && v.jsx("button", {
                 className: "gallery-lightbox__nav gallery-lightbox__nav--prev",
                 onClick: r => {
                     r.stopPropagation(),
-                    t(a => a !== null && a > 0 ? a - 1 : xeniumPhotos.length - 1)
+                    t(a => a !== null && a > 0 ? a - 1 : 0)
                 }
                 ,
                 "aria-label": "Previous image",
@@ -64149,11 +64149,11 @@ function H$() {
                     className: "gallery-lightbox__counter",
                     children: [e + 1, " / ", xeniumPhotos.length]
                 })]
-            }), v.jsx("button", {
+            }), e < xeniumPhotos.length - 1 && v.jsx("button", {
                 className: "gallery-lightbox__nav gallery-lightbox__nav--next",
                 onClick: r => {
                     r.stopPropagation(),
-                    t(a => a !== null && a < xeniumPhotos.length - 1 ? a + 1 : 0)
+                    t(a => a !== null && a < xeniumPhotos.length - 1 ? a + 1 : a)
                 }
                 ,
                 "aria-label": "Next image",
